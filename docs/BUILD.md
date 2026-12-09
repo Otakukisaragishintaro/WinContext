@@ -1,6 +1,6 @@
 # Build and validation
 
-> Experimental source only. This guide is not a claim that the current prototype has passed Windows validation.
+> Experimental test release. CI compilation and MSIX package validation passed; installation, COM activation, and menu behavior still require testing on a real Windows 11 26H2 system.
 
 ## Toolchain
 
