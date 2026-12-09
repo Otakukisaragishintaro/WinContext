@@ -21,9 +21,8 @@ The current prototype contains:
 - `src/Stub.cpp`: a minimal full-trust application host for the sparse package.
 - `Package/AppxManifest.xml`: COM and File Explorer context-menu registrations.
 - `Build-And-Install.ps1`: local compile, package, sign, and per-user install flow.
-- `Uninstall.ps1`: per-user package removal.
 
-The prototype currently uses the developer's LockHunter executable path. General path configuration is a pre-release requirement.
+The LockHunter executable path is configured in `src/Config.h`. Edit that file before building if your portable copy is stored elsewhere.
 
 ## Build steps
 
@@ -33,7 +32,7 @@ The prototype currently uses the developer's LockHunter executable path. General
 
 2. Open an elevated or normal PowerShell session as appropriate for your development environment. Package registration is per-user; do not run the build elevated unless your local setup requires it.
 3. Run `Build-And-Install.ps1`.
-4. If the package installs, close and reopen File Explorer. If the menu does not refresh, restart File Explorer or sign out and back in.
+5. If the package installs, close and reopen File Explorer. If the menu does not refresh, restart File Explorer or sign out and back in.
 
 The script creates a local development signing certificate and imports it into the current user's Trusted People store. Review the script before running it. Do not distribute the generated private PFX file.
 
