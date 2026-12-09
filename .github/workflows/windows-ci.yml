@@ -30,7 +30,7 @@ jobs:
 
       - name: Compile GUI installer and uninstaller
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
+        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib advapi32.lib uuid.lib
 
       - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
