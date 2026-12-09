@@ -25,3 +25,11 @@
 - Allow users to update the saved path by rerunning the installer.
 - Update uninstall to remove the test certificate and saved configuration.
 - Rebuild and package validation passed in GitHub Actions on Windows CI.
+
+
+## v0.1.2 (test build)
+
+- Fix MSIX certificate trust by installing the package's self-signed signer into the machine-level Trusted Root and Trusted People stores.
+- Installer requests administrator permission automatically for certificate installation.
+- Verify the MSIX signature in CI after signing.
+- Keep LockHunter64.exe path configurable per user.
