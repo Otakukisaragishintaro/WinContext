@@ -139,20 +139,24 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
 
     const std::wstring temp = path + L".tmp";
     DeleteFileW(temp.c_str());
-    WritePrivateProfileStringW(L"Profiles", L"Count", std::to_wstring(profiles.size()).c_str(), temp.c_str());
+    bool ok = WritePrivateProfileStringW(L"Profiles", L"Count", std::to_wstring(profiles.size()).c_str(), temp.c_str()) != FALSE;
     for (size_t i = 0; i < profiles.size(); ++i) {
         const std::wstring section = L"Profile" + std::to_wstring(i);
         const auto& p = profiles[i];
-        WritePrivateProfileStringW(section.c_str(), L"Id", p.id.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Name", p.name.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Executable", p.executable.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Icon", p.icon.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Arguments", p.arguments.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"ItemTypes", std::to_wstring(p.itemTypes).c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Enabled", p.enabled ? L"1" : L"0", temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"PassSelectionAsList", p.passSelectionAsList ? L"1" : L"0", temp.c_str());
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Id", p.id.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Name", p.name.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Executable", p.executable.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Icon", p.icon.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Arguments", p.arguments.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"ItemTypes", std::to_wstring(p.itemTypes).c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Enabled", p.enabled ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"PassSelectionAsList", p.passSelectionAsList ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
     }
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
+    if (!ok) {
+        DeleteFileW(temp.c_str());
+        return false;
+    }
     return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
