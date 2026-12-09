@@ -1,0 +1,4 @@
+LIBRARY ContextMenu
+EXPORTS
+    DllGetClassObject=LH_DllGetClassObject
+    DllCanUnloadNow=LH_DllCanUnloadNow
