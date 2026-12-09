@@ -89,9 +89,22 @@ int wmain() {
     }
     ok &= Check(found, L"disabled item is present in the restore journal");
 
-    if (found && !SetMenuEntryDisabled(disabled, false, error)) {
-        std::wcerr << L"Restore failed: " << error << L"\n";
-        ok = false;
+    if (found) {
+        HKEY conflict{};
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, nullptr, 0,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &conflict, nullptr) == ERROR_SUCCESS) {
+            SetDefaultString(conflict, L"Do not overwrite this later registration");
+            RegCloseKey(conflict);
+        } else {
+            ok &= Check(false, L"create conflicting registration for restore safety test");
+        }
+        const bool refusedOverwrite = !SetMenuEntryDisabled(disabled, false, error);
+        ok &= Check(refusedOverwrite, L"restore refuses to overwrite a newer registration");
+        RegDeleteTreeW(HKEY_CURRENT_USER, verbPath.c_str());
+        if (!SetMenuEntryDisabled(disabled, false, error)) {
+            std::wcerr << L"Restore failed: " << error << L"\n";
+            ok = false;
+        }
     }
     if (found) {
         if (RegOpenKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &check) == ERROR_SUCCESS) {
