@@ -51,9 +51,9 @@ jobs:
           $dist = Join-Path $PWD "dist"
           $stage = Join-Path $PWD "package-stage"
           New-Item -ItemType Directory -Force -Path $dist, (Join-Path $stage "Assets") | Out-Null
-          Copy-Item "ContextMenu.dll" $dist
-          Copy-Item "LockHunterMenuStub.exe" $dist
           Copy-Item "Package/AppxManifest.xml" $stage
+          Copy-Item "ContextMenu.dll" $stage
+          Copy-Item "LockHunterMenuStub.exe" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
           $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
