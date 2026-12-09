@@ -61,7 +61,7 @@ The first prototype targets the developer's portable executable path:
 
     D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe
 
-A configurable executable-path setting is planned before the first stable release. The source should not be considered generally reusable until that work is complete.
+Edit `src/Config.h` to point to your own LockHunter64.exe before building.
 
 ## Roadmap
 
