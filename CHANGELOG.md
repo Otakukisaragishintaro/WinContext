@@ -16,3 +16,11 @@
 - This build expects `D:\\LockHunter v3.4.3.146 LITE\\LockHunter64.exe`.
 - Windows 11 26H2 runtime behavior has not been independently verified.
 - This is a pre-release test build, not a production-signed release.
+
+
+## v0.1.1 (test build)
+
+- Fix MSIX test-certificate trust by importing the signing certificate into the current user's Trusted Root Certification Authorities store.
+- Remove the developer-specific executable path; the installer now prompts for LockHunter64.exe and stores it per-user.
+- Allow users to update the saved path by rerunning the installer.
+- Update uninstall to remove the test certificate and saved configuration.
