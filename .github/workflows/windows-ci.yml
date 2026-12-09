@@ -35,7 +35,7 @@ jobs:
         shell: cmd
         run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
 
-      - name: Validate manifest and assemble signed sparse package
+      - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -52,6 +52,8 @@ jobs:
           $stage = Join-Path $PWD "package-stage"
           New-Item -ItemType Directory -Force -Path $dist, (Join-Path $stage "Assets") | Out-Null
           Copy-Item "Package/AppxManifest.xml" $stage
+          Copy-Item "ContextMenu.dll" $stage
+          Copy-Item "LockHunterMenuStub.exe" $stage
           Copy-Item "ContextMenu.dll" $stage
           Copy-Item "LockHunterMenuStub.exe" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
