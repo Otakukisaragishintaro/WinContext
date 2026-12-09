@@ -56,6 +56,8 @@ jobs:
           Copy-Item "Package/AppxManifest.xml" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
+          $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
+          [IO.File]::WriteAllBytes((Join-Path $stage "Assets/Square44.png"), [Convert]::FromBase64String($smallLogo64.Trim()))
 
           $msix = Join-Path $dist "LockHunterWin11Menu.msix"
           & $makeAppx.FullName pack /d $stage /p $msix /o
@@ -86,11 +88,12 @@ jobs:
             "5. Test a file, folder, local drive, and removable USB drive.",
             "",
             "This is a self-signed test build. The installer adds its test",
-            "certificate to the current user's Root and TrustedPeople stores.",
+            "certificate to the current user's TrustedPeople store only.",
             "Uninstall-Release.ps1 removes the package and those certificate entries.",
             "The LockHunter application itself is not included or modified.",
             "",
             "Windows 11 26H2 runtime behavior has not yet been independently tested.",
+            "This is a test build, not a production-signed installer.",
             "Report results at https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
