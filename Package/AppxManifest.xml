@@ -17,7 +17,6 @@
     <DisplayName>LockHunter Windows 11 Context Menu</DisplayName>
     <PublisherDisplayName>LockHunter Win11 Menu contributors</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
   </Properties>
   <Dependencies>
     <TargetDeviceFamily
@@ -39,6 +38,7 @@
         DisplayName="LockHunter Menu"
         Description="LockHunter Windows 11 context menu"
         BackgroundColor="transparent"
+        AppListEntry="none"
         Square150x150Logo="Assets\StoreLogo.png"
         Square44x44Logo="Assets\Square44.png" />
       <Extensions>
@@ -76,6 +76,5 @@
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>
