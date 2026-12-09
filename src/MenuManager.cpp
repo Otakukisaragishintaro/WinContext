@@ -346,7 +346,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     const LONG deleteResult = RegDeleteTreeW(parent, entry.keyName.c_str());
     if (deleteResult != ERROR_SUCCESS) {
         RegCloseKey(parent);
-        RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
+        // Keep the snapshot even when the active registration could not be removed.
         error = deleteResult == ERROR_ACCESS_DENIED
             ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
             : L"无法从活动菜单注册位置移除该项目；未完成更改。";
