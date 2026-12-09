@@ -64,7 +64,9 @@ int wmain() {
 
     std::wstring error;
     if (!SetMenuEntryDisabled(active, true, error)) {
-        std::wcerr << L"Quarantine failed: " << error << L" [length=" << error.size() << L"]\n";
+        std::cerr << "Quarantine failed [length=" << error.size() << "] [";
+        for (wchar_t ch : error) std::cerr << (ch < 128 ? static_cast<char>(ch) : '?');
+        std::cerr << "]\n";
         RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
         return 5;
     }
