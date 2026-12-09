@@ -1,67 +1,78 @@
-# LockHunter Win11 Menu（中文说明）
+# WinContext（中文说明）
 
-**为 LockHunter 便携版补充 Windows 11 新版资源管理器右键菜单的非官方开源项目。**
+**WinContext 是一个 Windows 11 右键菜单扩展管理器，目标是让传统桌面软件也能拥有新版资源管理器的右键入口。**
 
-目标是在 Windows 11 第一层右键菜单中，为以下对象提供“使用 LockHunter 检查占用”入口：
+项目正在从 LockHunter 专用原型转型为通用工具。未来可以给没有 Windows 11 第一层右键菜单入口的传统软件添加菜单，例如：
 
-- 文件
-- 文件夹
-- 本地磁盘
-- 可移动磁盘和 USB 存储设备
+- 7-Zip
+- 7-Zip ZS
+- LockHunter 便携版
+- 图像处理、开发辅助及其他自定义 EXE 工具
 
-菜单只负责将所选对象的完整路径传给 LockHunter 并打开其图形界面，不会自动执行解锁、删除、永久删除或结束进程等操作。
+用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。
 
-> **当前状态：v0.1.0 实验性测试版已发布。** x64 COM DLL 和 MSIX 已通过 Windows CI 编译及 MakeAppx 包验证，但尚未在真实 Windows 11 26H2 设备上完成安装和菜单功能测试。它是测试版，不是正式发行版。
+## 当前状态：通用化改造进行中
 
-## 技术路线
+目前已经验证的技术基础包括：
 
-项目采用微软文档描述的 Windows 11 打包桌面应用扩展方式：
+- C++ 原生 IExplorerCommand COM 扩展
+- Sparse MSIX 包和 Windows 11 资源管理器菜单注册
+- UAC 权限请求、证书信任和卸载流程
+- 原生 Win32 GUI 安装器原型
 
-- C++ 原生 COM DLL，实现 `IExplorerCommand`
-- Sparse MSIX 包提供应用身份和 COM 注册
-- `desktop10:ItemType` 注册文件、文件夹和 Drive 右键上下文
+**注意：已发布的 v0.1.4 仍然是 LockHunter 专用原型，不是通用多程序管理器。** 该版本的界面和 COM 执行代码仍然固定使用 LockHunter64.exe。通用配置引擎、多个菜单管理和 7-Zip / 7-Zip ZS 预设尚待实现。
 
-Drive 类型包括资源管理器中的磁盘项目，例如本地盘符和可移动盘符。该注册方式的目标是 Windows 11 新版第一层菜单，而不是传统“显示更多选项”菜单。
+## 目标功能
 
-## 下载与安装测试
+1. 选择任意兼容的 EXE 程序。
+2. 自定义右键菜单显示名称和图标。
+3. 自定义启动参数，并支持选中路径等变量。
+4. 为文件、文件夹、磁盘和可移动设备分别设置适用范围。
+5. 管理多条菜单配置：添加、编辑、启用、禁用、删除。
+6. 支持多个选中对象，并明确每个工具的多选传参规则。
+7. 导入和导出配置，方便备份和迁移。
 
-[下载 v0.1.0 Windows x64 测试包](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip)。解压整个 ZIP，确认 LockHunter 位于 `D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe`，然后在 PowerShell 中运行 `Install-Release.ps1`。安装后重启文件资源管理器。卸载运行 `Uninstall-Release.ps1`。
+不同软件的命令行参数并不相同，WinContext 不会擅自假定 7-Zip 与 7-Zip ZS 的参数完全一致；用户可以为每个配置单独设置参数模板。
 
-## 系统与开发要求
+## 目标架构
 
-- Windows 11 22H2（Build 22621）或更高版本
-- x64
-- Visual Studio 2022 Build Tools，安装“使用 C++ 的桌面开发”
-- Windows 10/11 SDK（MakeAppx、SignTool）
-- 用户自行准备合法的 LockHunter 64 位便携版
+- **GUI 管理器**：管理多个软件菜单配置。
+- **配置存储**：保存菜单标题、程序路径、图标、参数模板和适用对象。
+- **共享 COM 执行器**：由同一套 Explorer 扩展读取配置并启动对应程序。
+- **Sparse MSIX**：提供 Windows 11 包身份和 COM 注册。
+- **安装与证书管理**：管理本项目的 MSIX 安装、更新、卸载和测试签名证书。
 
-## 配置与构建
+项目自己的签名证书可以用于签署本项目连续版本的 MSIX，但它不是 7-Zip、7-Zip ZS 或其他第三方程序的通用证书，也不会替第三方程序签名。
 
-1. 修改 `src/Config.h`，将 `LOCKHUNTER_EXE_PATH` 设置为本机 LockHunter64.exe 的完整路径。
-2. 在 Windows 上安装所需的 Visual Studio C++ 工具链和 Windows SDK。
-3. 运行 `scripts/Build-And-Install.ps1`。
-4. 安装后重新打开文件资源管理器；如果菜单未刷新，重启 Explorer 或重新登录。
+## 现有测试版
 
-卸载运行 `scripts/Uninstall.ps1`。卸载不会删除 LockHunter 便携版目录。
+[v0.1.4 Windows x64 原型下载](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
 
-详细说明见 [docs/BUILD.md](docs/BUILD.md)。
+该版本仅用于验证原有 LockHunter 专用方案。请不要把它误认为已经支持任意程序的通用版本。
 
-## 安全说明
+## 开发路线
 
-- 不捆绑或重新分发 LockHunter 程序文件。
-- 不会自动附加 `/unlock`、`/delete`、`/delperm`、`/kill` 或 `/silent` 参数。
-- 请先查看 LockHunter 显示的占用信息，再自行决定后续操作。
-- 某些操作可能需要管理员权限。
-- 本地开发脚本会创建自签名测试证书；生成的 PFX 私钥不得提交到 Git 仓库或公开分发。
+- [x] 原生 Windows 11 IExplorerCommand 原型
+- [x] Sparse MSIX 打包和 COM 注册
+- [x] UAC 安装、卸载和测试证书管理
+- [x] 原生 GUI 安装器原型
+- [ ] 移除 LockHunter 专用执行逻辑，改为配置驱动
+- [ ] 定义可版本化的多菜单配置格式
+- [ ] 支持多个程序配置及多选文件
+- [ ] GUI 添加、编辑、启用、禁用和删除菜单
+- [ ] 安全的参数变量展开和 Windows 命令行转义
+- [ ] 提供 7-Zip、7-Zip ZS、LockHunter 配置模板
+- [ ] 配置导入、导出及旧版配置迁移
+- [ ] 在 Windows 11 26H2 上完成真实安装和右键菜单验证
 
-## 重要链接
+## 安全原则
 
-- [English README](../README.md)
-- [Build and validation guide](BUILD.md)
-- [LockHunter 官方手册](https://lockhunter.com/manual.htm)
-- [Microsoft：将文件资源管理器上下文菜单命令添加到打包桌面应用](https://learn.microsoft.com/zh-cn/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
-- [Microsoft：desktop10:ItemType](https://learn.microsoft.com/zh-cn/uwp/schemas/appxpackage/uapmanifestschema/element-desktop10-itemtype)
+- 默认以当前用户权限启动用户配置的程序，不自动提权。
+- 不自动添加解锁、删除、结束进程等破坏性参数。
+- 参数模板应可查看、可编辑，不能作为任意脚本执行。
+- 卸载 WinContext 不删除或修改用户的第三方软件。
+- Explorer 菜单回调必须保持轻量，不能在菜单构建时扫描磁盘或执行耗时任务。
 
 ## 免责声明
 
-LockHunter 是其权利人拥有的产品。本项目为非官方社区工具，与 LockHunter 开发者无隶属、认可或赞助关系。LockHunter 商标及程序文件不属于本项目。
+Windows、7-Zip、7-Zip ZS 和 LockHunter 均为其各自权利人的商标或产品。本项目是独立社区项目，与上述软件开发者无隶属、认可或赞助关系。
