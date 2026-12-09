@@ -5,7 +5,7 @@ $src = Join-Path $root "src"
 $package = Join-Path $root "Package"
 $out = Join-Path $root "Build"
 $stage = Join-Path $root "PackageStage"
-$msix = Join-Path $root "LockHunterWin11Menu.msix"
+$msix = Join-Path $root "WinContext.msix"
 $pf86 = [Environment]::GetFolderPath("ProgramFilesX86")
 
 if ([Environment]::OSVersion.Version.Build -lt 22621) {
@@ -27,9 +27,11 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $compile = @"
 call "$vcvars" >nul
 if errorlevel 1 exit /b 1
-cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /I"$src" "$src\ContextMenu.cpp" /link /OUT:"$out\ContextMenu.dll" ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib /DEF:"$src\ContextMenu.def"
+cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$src" "$src\ContextMenu.cpp" "$src\Config.cpp" /link /OUT:"$out\ContextMenu.dll" ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib /DEF:"$src\ContextMenu.def"
 if errorlevel 1 exit /b 1
-cl /nologo /DUNICODE /D_UNICODE "$src\Stub.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\LockHunterMenuStub.exe"
+cl /nologo /DUNICODE /D_UNICODE "$src\Stub.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\WinContextHost.exe"
+if errorlevel 1 exit /b 1
+cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$src" "$src\Manager.cpp" "$src\Config.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\WinContextManager.exe" ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
 "@
 $compileFile = Join-Path $out "compile.cmd"
 Set-Content -LiteralPath $compileFile -Value $compile -Encoding ASCII
@@ -40,7 +42,7 @@ Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path (Join-Path $stage "Assets") | Out-Null
 Copy-Item (Join-Path $package "AppxManifest.xml") $stage
 Copy-Item (Join-Path $out "ContextMenu.dll") $stage
-Copy-Item (Join-Path $out "LockHunterMenuStub.exe") $stage
+Copy-Item (Join-Path $out "WinContextHost.exe") $stage
 $logoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\StoreLogo.png.base64")
 [IO.File]::WriteAllBytes((Join-Path $stage "Assets\StoreLogo.png"), [Convert]::FromBase64String($logoBase64.Trim()))
 $smallLogoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\Square44.png.base64")
@@ -60,6 +62,8 @@ Import-Certificate -FilePath $certFile -CertStoreLocation "Cert:\CurrentUser\Tru
 if ($LASTEXITCODE -ne 0) { throw "MSIX signing failed." }
 
 Add-AppxPackage -Path $msix -ForceUpdateFromAnyVersion
+Write-Host "Development package installed. Run Build\\WinContextManager.exe to manage profiles."
+Write-Host "The development manager executable is in the Build output folder."
 Write-Host "Development package installed for the current user."
 Write-Host "Restart File Explorer if the new menu command does not appear."
 Write-Host "Keep the generated PFX private. Never commit or distribute it."
