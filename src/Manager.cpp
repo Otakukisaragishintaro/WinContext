@@ -291,11 +291,42 @@ void ScanRegistryKey(HKEY hive, const wchar_t* hiveName, const wchar_t* keyPath,
         row += display[0] ? display : subkey;
         row += L"  —  "; row += keyPath; row += L"\\";
         row += subkey;
+        HKEY commandKey{};
+        if (RegOpenKeyExW(child, L"command", 0, KEY_READ | KEY_WOW64_64KEY, &commandKey) == ERROR_SUCCESS) {
+            wchar_t command[2048]{};
+            DWORD commandBytes = sizeof(command);
+            DWORD commandType = 0;
+            if (RegQueryValueExW(commandKey, nullptr, nullptr, &commandType,
+                reinterpret_cast<BYTE*>(command), &commandBytes) == ERROR_SUCCESS && command[0]) {
+                row += L"\n    命令：";
+                row += command;
+            }
+            RegCloseKey(commandKey);
+        }
         rows.push_back(std::move(row));
         RegCloseKey(child);
         if (rows.size() >= 300) break;
     }
     RegCloseKey(key);
+}
+
+void ScanExtensionSpecificMenus(HKEY hive, const wchar_t* hiveName, std::vector<std::wstring>& rows) {
+    HKEY classes{};
+    if (RegOpenKeyExW(hive, L"Software\\Classes", 0, KEY_READ | KEY_WOW64_64KEY, &classes) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; i < 4096 && rows.size() < 300; ++i) {
+        wchar_t name[256]{};
+        DWORD length = _countof(name);
+        const LONG result = RegEnumKeyExW(classes, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) break;
+        if (result != ERROR_SUCCESS) continue;
+        if (name[0] != L'.') continue;
+        const std::wstring base = L"Software\\Classes\\" + std::wstring(name);
+        const std::wstring shell = base + L"\\shell";
+        const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
+        ScanRegistryKey(hive, hiveName, shell.c_str(), L"按文件扩展名", rows);
+        ScanRegistryKey(hive, hiveName, handlers.c_str(), L"扩展名 COM 处理器", rows);
+    }
+    RegCloseKey(classes);
 }
 
 void ScanSystemMenus() {
@@ -305,13 +336,17 @@ void ScanSystemMenus() {
         L"Software\\Classes\\AllFilesystemObjects\\shell",
         L"Software\\Classes\\Directory\\shell",
         L"Software\\Classes\\Directory\\Background\\shell",
-        L"Software\\Classes\\Drive\\shell"
+        L"Software\\Classes\\Drive\\shell",
+        L"Software\\Classes\\Folder\\shell",
+        L"Software\\Classes\\DesktopBackground\\shell"
     };
-    const wchar_t* contexts[] = { L"所有文件", L"文件/文件夹", L"文件夹", L"文件夹空白处", L"磁盘" };
+    const wchar_t* contexts[] = { L"所有文件", L"文件/文件夹", L"文件夹", L"文件夹空白处", L"磁盘", L"文件夹对象", L"桌面空白处" };
     for (size_t i = 0; i < _countof(roots); ++i) {
         ScanRegistryKey(HKEY_CURRENT_USER, L"HKCU", roots[i], contexts[i], rows);
         ScanRegistryKey(HKEY_LOCAL_MACHINE, L"HKLM", roots[i], contexts[i], rows);
     }
+    ScanExtensionSpecificMenus(HKEY_CURRENT_USER, L"HKCU", rows);
+    ScanExtensionSpecificMenus(HKEY_LOCAL_MACHINE, L"HKLM", rows);
     const wchar_t* handlerRoots[] = {
         L"Software\\Classes\\*\\shellex\\ContextMenuHandlers",
         L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers",
