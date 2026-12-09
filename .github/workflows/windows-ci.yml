@@ -1,4 +1,4 @@
-name: Windows x64 build and test package
+name: WinContext - Windows x64 build and test package
 
 on:
   push:
