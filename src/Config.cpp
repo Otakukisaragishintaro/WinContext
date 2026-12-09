@@ -180,7 +180,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
     }
 
     const bool hasListToken = profile.arguments.find(L"{selected_list}") != std::wstring::npos;
-    if (accepted.size() > 1 && !hasListToken && !profile.passSelectionAsList) {
+    if (accepted.size() > 1 && !hasListToken) {
         for (const auto& path : accepted) {
             const std::wstring parameters = BuildParameters(profile, { path });
             SHELLEXECUTEINFOW info{};
