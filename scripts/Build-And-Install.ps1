@@ -55,7 +55,7 @@ $smallLogoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\Squ
 & $makeAppx.FullName pack /d $stage /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "MSIX packaging failed." }
 
-$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu - local development" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+$cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "WinContext - local development" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
 $certFile = Join-Path $out "LockHunterWin11Menu.cer"
 $pfxFile = Join-Path $out "LockHunterWin11Menu.pfx"
 $plainPassword = [Guid]::NewGuid().ToString("N")
@@ -65,6 +65,12 @@ Export-PfxCertificate -Cert $cert -FilePath $pfxFile -Password $securePassword |
 Import-Certificate -FilePath $certFile -CertStoreLocation "Cert:\CurrentUser\TrustedPeople" | Out-Null
 & $signTool.FullName sign /fd SHA256 /f $pfxFile /p $plainPassword $msix
 if ($LASTEXITCODE -ne 0) { throw "MSIX signing failed." }
+
+Copy-Item $msix (Join-Path $out "WinContext.msix") -Force
+Copy-Item (Join-Path $root "scripts\Install-Release.ps1") $out -Force
+Copy-Item (Join-Path $root "scripts\Uninstall-Release.ps1") $out -Force
+Copy-Item (Join-Path $root "LICENSE") $out -Force
+Remove-Item -LiteralPath $pfxFile -Force
 
 Add-AppxPackage -Path $msix -ForceUpdateFromAnyVersion
 Write-Host "Development package installed. Run Build\\WinContextManager.exe to manage profiles."
