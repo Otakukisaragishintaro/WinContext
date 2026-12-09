@@ -33,3 +33,10 @@
 - Installer requests administrator permission automatically for certificate installation.
 - Verify the MSIX signature in CI after signing.
 - Keep LockHunter64.exe path configurable per user.
+
+
+## v0.1.3 (test build)
+
+- Compile the native Explorer command with MSVC's `/utf-8` option so Chinese menu text in UTF-8 source files is converted correctly to UTF-16.
+- Make the uninstaller request administrator permission through UAC instead of immediately failing when launched from a normal PowerShell window.
+- Wait for the elevated uninstall process and report if UAC elevation cannot be started or is declined.
