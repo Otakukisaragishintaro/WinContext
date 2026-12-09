@@ -349,7 +349,7 @@ void QuickAdd() {
         Status(L"已添加检测到的常用软件。请检查路径和参数后再使用。");
     } else if (warnings.empty()) {
         MessageBoxW(g_window,
-            L"没有检测到尚未添加的 7-Zip、7-Zip ZS 或 LockHunter 默认安装路径。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
+            L"没有新增配置。可能未检测到安装，也可能这些软件已经添加。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
             L"未发现可添加的软件", MB_ICONINFORMATION);
     }
     if (!warnings.empty())
