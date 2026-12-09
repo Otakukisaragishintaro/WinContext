@@ -135,12 +135,20 @@ bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstr
     HKEY source{}, destination{};
     if (RegOpenKeyExW(hive, (parent + L"\\" + keyName).c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &source) != ERROR_SUCCESS)
         return false;
-    HKEY backupRoot{};
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WinContext\\RegistryBackups", 0, nullptr,
-        REG_OPTION_NON_VOLATILE, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr) != ERROR_SUCCESS) {
+    HKEY software{}, app{}, backupRoot{};
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &software) != ERROR_SUCCESS ||
+        RegCreateKeyExW(software, L"WinContext", 0, nullptr, REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &app, nullptr) != ERROR_SUCCESS ||
+        RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr, REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr) != ERROR_SUCCESS) {
+        if (backupRoot) RegCloseKey(backupRoot);
+        if (app) RegCloseKey(app);
+        if (software) RegCloseKey(software);
         RegCloseKey(source);
         return false;
     }
+    RegCloseKey(app);
+    RegCloseKey(software);
     const size_t separator = backupPath.find_last_of(L"\\");
     const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
     if (RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
