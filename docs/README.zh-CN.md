@@ -11,7 +11,7 @@
 
 菜单只负责将所选对象的完整路径传给 LockHunter 并打开其图形界面，不会自动执行解锁、删除、永久删除或结束进程等操作。
 
-> **当前状态：实验性原型。** 仓库目前发布的是供审查和继续开发的源码，不是已经验证可用的安装包。尚未在真实 Windows 11 设备上完成构建和功能测试。请勿将其视为正式发行版。
+> **当前状态：v0.1.0 实验性测试版已发布。** x64 COM DLL 和 MSIX 已通过 Windows CI 编译及 MakeAppx 包验证，但尚未在真实 Windows 11 26H2 设备上完成安装和菜单功能测试。它是测试版，不是正式发行版。
 
 ## 技术路线
 
@@ -22,6 +22,10 @@
 - `desktop10:ItemType` 注册文件、文件夹和 Drive 右键上下文
 
 Drive 类型包括资源管理器中的磁盘项目，例如本地盘符和可移动盘符。该注册方式的目标是 Windows 11 新版第一层菜单，而不是传统“显示更多选项”菜单。
+
+## 下载与安装测试
+
+[下载 v0.1.0 Windows x64 测试包](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip)。解压整个 ZIP，确认 LockHunter 位于 `D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe`，然后在 PowerShell 中运行 `Install-Release.ps1`。安装后重启文件资源管理器。卸载运行 `Uninstall-Release.ps1`。
 
 ## 系统与开发要求
 
