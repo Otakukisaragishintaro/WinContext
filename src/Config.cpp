@@ -177,15 +177,20 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
     }
 
     std::vector<std::wstring> accepted;
-    for (const auto& path : selectedPaths)
-        if (IsProfilePathSupported(profile, path)) accepted.push_back(path);
+    for (const auto& path : selectedPaths) {
+        if (!IsProfilePathSupported(profile, path)) {
+            if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
+            return false;
+        }
+        accepted.push_back(path);
+    }
     if (accepted.empty()) {
         if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
         return false;
     }
 
     const bool hasListToken = profile.arguments.find(L"{selected_list}") != std::wstring::npos;
-    if (accepted.size() > 1 && !hasListToken) {
+    if (accepted.size() > 1 && !(profile.passSelectionAsList && hasListToken)) {
         for (const auto& path : accepted) {
             const std::wstring parameters = BuildParameters(profile, { path });
             SHELLEXECUTEINFOW info{};
