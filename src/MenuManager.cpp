@@ -234,11 +234,16 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries) {
         L"Software\\Classes\\DesktopBackground\\shell",
         L"Software\\Classes\\*\\shellex\\ContextMenuHandlers",
         L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers"
+        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers",
+        L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers",
+        L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers",
+        L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers",
+        L"Software\\Classes\\DesktopBackground\\shellex\\ContextMenuHandlers"
     };
     const wchar_t* contexts[] = {
         L"所有文件", L"文件/文件夹", L"文件夹", L"文件夹空白处", L"磁盘",
-        L"文件夹对象", L"桌面空白处", L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器"
+        L"文件夹对象", L"桌面空白处", L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器",
+        L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器"
     };
     for (size_t i = 0; i < _countof(roots); ++i) {
         ScanKey(HKEY_CURRENT_USER, L"HKCU", roots[i], contexts[i], entries);
@@ -286,6 +291,8 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
                     renameResult = RegCopyTreeW(backup, nullptr, destination);
                     restoredFromBackup = renameResult == ERROR_SUCCESS;
                     RegCloseKey(destination);
+                    if (!restoredFromBackup)
+                        RegDeleteTreeW(parent, entry.originalKeyName.c_str());
                     RegCloseKey(backup);
                 } else {
                     if (backup) RegCloseKey(backup);
