@@ -223,9 +223,9 @@ std::wstring EnvPath(const wchar_t* variable, const wchar_t* suffix) {
 }
 
 bool ContainsInsensitive(std::wstring value, const std::wstring& needle) {
-    std::transform(value.begin(), value.end(), value.begin(), towlower);
+    std::transform(value.begin(), value.end(), value.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
     std::wstring target = needle;
-    std::transform(target.begin(), target.end(), target.begin(), towlower);
+    std::transform(target.begin(), target.end(), target.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
     return value.find(target) != std::wstring::npos;
 }
 
