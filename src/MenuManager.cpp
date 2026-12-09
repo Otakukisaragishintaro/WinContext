@@ -296,6 +296,15 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         error = L"未知的注册表配置单元。";
         return false;
     }
+    if (entry.disabled &&
+        (entry.originalKeyName.empty() ||
+         entry.originalKeyName.find(L'\\') != std::wstring::npos ||
+         entry.originalKeyName.find(L'/') != std::wstring::npos ||
+         entry.backupKey.rfind(L"Software\\WinContext\\RegistryBackups\\", 0) != 0 ||
+         entry.backupKey.find(L"..") != std::wstring::npos)) {
+        error = L"隔离记录或备份路径无效，已拒绝恢复。";
+        return false;
+    }
     HKEY hive = GetHive(entry.hive);
     HKEY parent{};
     if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | DELETE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
