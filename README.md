@@ -15,7 +15,7 @@ LockHunter Win11 Menu is an independent community project intended to bring a fi
 
 The extension passes the selected item's full path to LockHunter and opens its graphical interface. It does **not** automatically request unlock, delete, permanent-delete, or process-termination operations.
 
-> **Project status: experimental v0.1.0 test release available.** The x64 COM DLL and self-contained MSIX package passed the Windows CI build and MakeAppx manifest/package validation. It has not yet been installed and runtime-tested on a real Windows 11 26H2 machine. Treat it as a test build, not a production installer.
+> **Project status: experimental v0.1.3 test release available.** The x64 COM DLL and self-contained MSIX package passed the Windows CI build and MakeAppx manifest/package validation. It has not yet been installed and runtime-tested on a real Windows 11 26H2 machine. Treat it as a test build, not a production installer.
 
 ## Why this exists
 
@@ -43,9 +43,9 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 ## Build and install
 
-Download the [v0.1.1 Windows x64 test package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip). Extract the ZIP and run `Install-Release.ps1` from PowerShell; the installer prompts for the full path to your `LockHunter64.exe` and saves it per-user. See [docs/BUILD.md](docs/BUILD.md) for installation, uninstall, and validation steps.
+Download the [v0.1.3 Windows x64 test package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.3/LockHunterWin11Menu-Windows-x64.zip). Extract the ZIP and run `Install-Release.ps1` from PowerShell; the installer prompts for the full path to your `LockHunter64.exe` and saves it per-user. See [docs/BUILD.md](docs/BUILD.md) for installation, uninstall, and validation steps.
 
-The test build uses a per-build self-signed certificate and a self-contained MSIX package. It is intended for local testing only, not production deployment.
+The test build uses a per-build self-signed certificate and a self-contained MSIX package. The native menu title is compiled as UTF-8 source, and the uninstaller requests administrator permission through UAC when needed. It is intended for local testing only, not production deployment.
 
 ## Safety
 
