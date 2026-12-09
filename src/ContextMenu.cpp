@@ -5,10 +5,10 @@
 #include <string>
 #include <atomic>
 #include <new>
+#include "Config.h"
 
 static std::atomic<long> g_objects{0};
-static const wchar_t* kLockHunter =
-    L"D:\\LockHunter v3.4.3.146 LITE\\LockHunter64.exe";
+static const wchar_t* kLockHunter = LOCKHUNTER_EXE_PATH;
 
 static const CLSID CLSID_LockHunterCommand =
 { 0x6b05a1d2, 0x9d4c, 0x4c1e, { 0xa1, 0x62, 0x7b, 0x5e, 0x39, 0x81, 0x20, 0x43 } };
