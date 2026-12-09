@@ -135,6 +135,10 @@ bool ReadFields(ToolProfile& p) {
         MessageBoxW(g_window, L"参数模板不能包含换行符。", L"参数无效", MB_ICONWARNING);
         return false;
     }
+    if (p.passSelectionAsList && p.arguments.find(L"{selected_list}") == std::wstring::npos) {
+        MessageBoxW(g_window, L"启用多选列表模式时，参数模板必须包含 {selected_list}。", L"多选参数未配置", MB_ICONWARNING);
+        return false;
+    }
     return true;
 }
 
@@ -219,7 +223,7 @@ std::wstring EnvPath(const wchar_t* variable, const wchar_t* suffix) {
 bool AddPreset(const std::wstring& id, const std::wstring& name, const std::wstring& exe, DWORD types) {
     if (exe.empty() || !PathFileExistsW(exe.c_str())) return false;
     for (const auto& p : g_items) {
-        if (_wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.id == id) return false;
+        if (_wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.name == name) return false;
     }
     ToolProfile p;
     p.id = id; p.name = name; p.executable = exe;
