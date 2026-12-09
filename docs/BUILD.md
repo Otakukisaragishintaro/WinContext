@@ -18,7 +18,7 @@ The package manifest targets Windows 11 22H2 (build 22621) or later because the 
 The current prototype contains:
 
 - `src/ContextMenu.cpp`: an in-process COM class implementing `IExplorerCommand`.
-- `src/Stub.cpp`: a minimal full-trust application host for the sparse package.
+- `src/Stub.cpp`: a minimal full-trust application host for the MSIX package.
 - `src/ContextMenu.def`: explicit COM DLL exports.
 - `Package/AppxManifest.xml`: COM and File Explorer context-menu registrations.
 - `scripts/Build-And-Install.ps1`: local compile, package, sign, and per-user install flow.
@@ -76,7 +76,7 @@ Do not mark this project stable until all of these are tested on clean Windows 1
 - The Shell extension must remain fast in menu-construction callbacks.
 - The menu action must only launch LockHunter with the selected path. Never add destructive command-line switches by default.
 - The LockHunter manual documents a path argument for files, folders, and drive roots, including examples such as `K:`.
-- The manifest uses the documented Windows 11 packaged context-menu registration model. The exact package registration, activation, and menu behavior still need real-device validation.
+- The manifest uses the documented Windows 11 packaged context-menu registration model. The COM DLL and helper executable are included in the MSIX; the LockHunter portable executable remains external at the configured path. Package activation and menu behavior still need real-device validation.
 
 ## Troubleshooting
 
@@ -87,4 +87,4 @@ Do not mark this project stable until all of these are tested on clean Windows 1
 
 ## Uninstall
 
-Run `scripts/Uninstall.ps1` for a locally built package, or `Uninstall-Release.ps1` from the extracted release ZIP. This removes the current user's sparse package registration. It does not delete the LockHunter portable folder. The development certificate can be removed separately from the current user's certificate store after confirming it is not used by another local test package.
+Run `scripts/Uninstall.ps1` for a locally built package, or `Uninstall-Release.ps1` from the extracted release ZIP. This removes the current user's MSIX package registration. It does not delete the LockHunter portable folder. The development certificate can be removed separately from the current user's certificate store after confirming it is not used by another local test package.
