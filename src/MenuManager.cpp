@@ -153,7 +153,11 @@ bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstr
     const LONG result = RegCopyTreeW(source, nullptr, destination);
     RegCloseKey(destination);
     RegCloseKey(source);
-    return result == ERROR_SUCCESS;
+    if (result != ERROR_SUCCESS) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
+        return false;
+    }
+    return true;
 }
 
 void ReadStringValue(HKEY key, const wchar_t* valueName, wchar_t* buffer, DWORD chars) {
