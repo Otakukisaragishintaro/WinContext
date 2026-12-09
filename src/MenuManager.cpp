@@ -257,6 +257,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         error = L"该注册位置不在 WinContext 允许管理的范围内。";
         return false;
     }
+    if (entry.hive != L"HKCU" && entry.hive != L"HKLM") { error = L"未知的注册表配置单元。"; return false; }
     HKEY hive = GetHive(entry.hive);
     HKEY parent{};
     if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
@@ -270,12 +271,33 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
             error = L"所选项目并非 WinContext 隔离的项目。";
             return false;
         }
-        const LONG renameResult = RegRenameKey(parent, entry.keyName.c_str(), entry.originalKeyName.c_str());
+        LONG renameResult = RegRenameKey(parent, entry.keyName.c_str(), entry.originalKeyName.c_str());
+        bool restoredFromBackup = false;
+        if (renameResult == ERROR_FILE_NOT_FOUND && !entry.backupKey.empty()) {
+            HKEY existing{};
+            if (RegOpenKeyExW(parent, entry.originalKeyName.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &existing) == ERROR_SUCCESS) {
+                RegCloseKey(existing);
+                renameResult = ERROR_ALREADY_EXISTS;
+            } else {
+                HKEY backup{}, destination{};
+                if (RegOpenKeyExW(HKEY_CURRENT_USER, entry.backupKey.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS &&
+                    RegCreateKeyExW(parent, entry.originalKeyName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
+                        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) == ERROR_SUCCESS) {
+                    renameResult = RegCopyTreeW(backup, nullptr, destination);
+                    restoredFromBackup = renameResult == ERROR_SUCCESS;
+                    RegCloseKey(destination);
+                    RegCloseKey(backup);
+                } else {
+                    if (backup) RegCloseKey(backup);
+                    renameResult = ERROR_FILE_NOT_FOUND;
+                }
+            }
+        }
         RegCloseKey(parent);
         if (renameResult != ERROR_SUCCESS) {
             error = renameResult == ERROR_ALREADY_EXISTS
                 ? L"原始菜单项名称已被其他程序重新创建。为避免覆盖，WinContext 没有恢复。"
-                : L"恢复失败。请检查权限和注册表状态。";
+                : L"隔离项和备份快照均无法恢复。请检查注册表权限与备份状态。";
             return false;
         }
         auto records = LoadJournal();
@@ -288,10 +310,14 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
             }
         }
         if (!found || !SaveJournal(records)) {
-            HKEY rollback{};
-            if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_WRITE | KEY_WOW64_64KEY, &rollback) == ERROR_SUCCESS) {
-                RegRenameKey(rollback, entry.originalKeyName.c_str(), entry.keyName.c_str());
-                RegCloseKey(rollback);
+            if (restoredFromBackup) {
+                RegDeleteTreeW(hive, (entry.parentPath + L"\\" + entry.originalKeyName).c_str());
+            } else {
+                HKEY rollback{};
+                if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_WRITE | KEY_WOW64_64KEY, &rollback) == ERROR_SUCCESS) {
+                    RegRenameKey(rollback, entry.originalKeyName.c_str(), entry.keyName.c_str());
+                    RegCloseKey(rollback);
+                }
             }
             error = L"恢复记录保存失败，已尝试回滚本次操作。";
             return false;
