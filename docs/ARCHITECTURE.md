@@ -104,3 +104,69 @@ Keep the current package identity during the first migration stage so existing v
 - Invalid profile data is rejected safely.
 - User-configured programs are not automatically elevated.
 - Menu enumeration does not perform slow I/O or launch target applications.
+
+
+## Context-menu inventory and management
+
+WinContext also needs a second product area: inspect and manage context-menu registrations already present on the machine. This is separate from the profile-driven command provider.
+
+### Inventory model
+
+Build a read-only inventory first. Each discovered entry should retain its exact source and enough metadata to explain what it is:
+
+- Display name and resolved indirect resource string when available.
+- Target context: file, extension-specific file type, directory, directory background, drive, desktop, or another known shell surface.
+- Registration kind: static shell verb, cascading verb, classic COM handler, packaged/modern shell extension, or unsupported/unknown.
+- Registry hive and exact key/value path, CLSID or package identity where applicable.
+- Resolved command, DLL/EXE path, icon source, publisher/product hints, and whether the referenced target exists.
+- Current visibility/disabled state and the mechanism used to determine it.
+- Confidence and capability flags: inspectable, safely disableable, restorable, editable, or read-only.
+
+Do not collapse entries merely because they share a display name. Preserve distinct registrations and show grouping by likely owning application as a convenience, not as identity.
+
+### Management safety levels
+
+1. Reversible disable/enable is preferred. Use a documented, source-specific visibility mechanism and preserve the original registration exactly.
+2. Remove WinContext-owned entries only when an ownership marker and backup prove that WinContext created them.
+3. External registration removal is not a default action. If a registration type has no reliable reversible disable mechanism, show it as read-only and explain why. Never delete an unknown COM class, shared DLL registration, package registration, or parent key merely because it appears in a scan.
+4. A missing executable or DLL is a diagnostic hint, not proof that a registration is safe to delete. Offer backup and require explicit confirmation; prefer disabling only where a tested reversible mechanism exists.
+
+A COM handler may be shared by multiple shell surfaces or applications. Do not unregister that COM server or delete its CLSID registration as a shortcut for hiding one menu item.
+
+### Backup, journal, and restore
+
+- Before each write, export the smallest affected registry subtree and save a structured snapshot under %LOCALAPPDATA%\\WinContext\\Backups\\.
+- Record timestamp, operation, exact source path, original values, resulting values, and WinContext version in a change journal.
+- Provide per-operation restore and full snapshot comparison.
+- Restore must validate that the current registration still matches the state WinContext changed; do not blindly overwrite later changes made by Windows or another application.
+- Support dry-run previews for bulk operations.
+- Do not restart Explorer automatically for every change. Explain when refresh/restart is required and provide a deliberate user action.
+
+### UI information architecture
+
+The GUI should have four primary pages:
+
+1. Quick Add — detected applications and curated presets, initially 7-Zip, 7-Zip ZS, and LockHunter. Offer one-click setup after validating the executable and show the exact menu actions being added.
+2. My Menu Items — user-defined profiles with add/edit, executable and icon pickers, argument templates, supported item types, multi-selection behavior, and enable/disable.
+3. System Menu Manager — searchable inventory, filters by context/source/application/status, details showing registration origin and resolved target, safe enable/disable where supported, and a read-only explanation for unsupported entries.
+4. Backup & Restore — snapshots, diffs, per-operation rollback, and import/export.
+
+### Detection and preset rules
+
+- Detection is read-only and checks known install locations, uninstall metadata, and registered application paths. Do not assume one fixed installation directory.
+- A preset is a reviewed profile template, not a downloaded executable or script.
+- Before one-click apply, show the detected executable, menu title, argument behavior, applicable item types, and exact changes. Never silently install or bundle third-party software.
+- 7-Zip and 7-Zip ZS are independent profiles and may coexist. Do not infer one application's switches from the other's version.
+- If multiple installations are detected, ask the user to choose rather than selecting an arbitrary executable.
+- Re-scan and validate the selected executable before applying and before launching.
+
+### Phased implementation
+
+1. Keep the current LockHunter prototype working; add regression coverage before changing its dispatch path.
+2. Implement versioned profiles, safe argument expansion, and a single shared IExplorerCommand provider.
+3. Add Quick Add detection and reviewed 7-Zip, 7-Zip ZS, and LockHunter presets.
+4. Add a read-only registry/package inventory with provenance and capability classification.
+5. Implement reversible actions only for registration types with verified Windows behavior; add backup, journal, and restore before enabling writes.
+6. Validate on supported Windows 11 builds, including clean install, upgrade from v0.1.x, uninstall, Explorer restart, and recovery from interrupted changes.
+
+The inventory and management engine must never run inside Explorer's COM callback. Keep Explorer callbacks fast and isolated from registry scanning, file-system traversal, backup creation, and UI operations.
