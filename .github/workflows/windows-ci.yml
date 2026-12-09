@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Create the v0.1.0 GitHub test release after a successful build"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -98,7 +105,7 @@ jobs:
           retention-days: 30
 
       - name: Publish first GitHub release
-        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
+        if: (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         uses: ncipollo/release-action@v1
         with:
           tag: v0.1.0
