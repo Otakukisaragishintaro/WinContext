@@ -14,8 +14,6 @@ $root = $PSScriptRoot
 $requiredFiles = @(
     (Join-Path $root "LockHunterWin11Menu.msix"),
     (Join-Path $root "LockHunterWin11Menu.cer"),
-    (Join-Path $root "ContextMenu.dll"),
-    (Join-Path $root "LockHunterMenuStub.exe")
 )
 foreach ($file in $requiredFiles) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) {
@@ -31,7 +29,7 @@ Write-Host "Trusting this test package certificate for the current Windows user.
 Import-Certificate -FilePath $certificate -CertStoreLocation "Cert:\CurrentUser\TrustedPeople" | Out-Null
 
 Write-Host "Registering the Windows 11 sparse package..."
-Add-AppxPackage -Path (Join-Path $root "LockHunterWin11Menu.msix") -ExternalLocation $root -ForceUpdateFromAnyVersion
+Add-AppxPackage -Path (Join-Path $root "LockHunterWin11Menu.msix") -ForceUpdateFromAnyVersion
 
 $package = Get-AppxPackage -Name "Local.LockHunter.Win11ContextMenu"
 if (!$package) {
