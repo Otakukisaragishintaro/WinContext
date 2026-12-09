@@ -110,7 +110,7 @@ Do not collapse entries merely because they share a display name. Preserve disti
 
 1. Reversible disable/enable is preferred. Use a documented, source-specific visibility mechanism and preserve the original registration exactly.
 2. Remove WinContext-owned entries only when an ownership marker and backup prove that WinContext created them.
-3. External registration removal is not a default action. If a registration type has no reliable reversible disable mechanism, show it as read-only and explain why. Never delete an unknown COM class, shared DLL registration, package registration, or parent key merely because it appears in a scan.
+3. For supported classic shell verbs and context-specific COM handler registrations, copy the complete context registration subtree to a per-user backup key, then remove only that context-specific registration key. Restore by recreating the original key from the snapshot, and refuse to overwrite a newer registration. Never unregister the shared COM class, delete a shared DLL registration, package registration, or parent key. Unsupported registration types remain read-only.
 4. A missing executable or DLL is a diagnostic hint, not proof that a registration is safe to delete. Offer backup and require explicit confirmation; prefer disabling only where a tested reversible mechanism exists.
 
 A COM handler may be shared by multiple shell surfaces or applications. Do not unregister that COM server or delete its CLSID registration as a shortcut for hiding one menu item.
@@ -152,3 +152,25 @@ The GUI should have four primary pages:
 6. Validate on supported Windows 11 builds, including clean install, upgrade from v0.1.x, uninstall, Explorer restart, and recovery from interrupted changes.
 
 The inventory and management engine must never run inside Explorer's COM callback. Keep Explorer callbacks fast and isolated from registry scanning, file-system traversal, backup creation, and UI operations.
+
+## Current implementation status
+
+The current implementation uses a per-user UTF-16 INI profile store at %LOCALAPPDATA%\WinContext\profiles.ini; the earlier JSON schema above was a design sketch, not the current on-disk format.
+
+Implemented in the feature branch:
+- A shared IExplorerCommand provider enumerates enabled profiles as WinContext submenu entries.
+- The native manager supports add/edit/save/delete/enable/disable, executable browsing, common Quick Add detection, install/update and uninstall.
+- Quick Add checks common Program Files paths and registered uninstall locations for 7-Zip and 7-Zip ZS; LockHunter common paths are also checked. Custom installations remain manually selectable.
+- Profile dispatch supports explicit item-type filtering, quoted arguments, per-item multi-selection, and selected-list mode.
+- The system inventory scans common 64-bit HKCU/HKLM Software\Classes shell-verb and context-menu-handler locations, including extension-specific registrations.
+- Supported registrations are backed up under HKCU\Software\WinContext\RegistryBackups before only the context-specific key is removed. A per-user journal maps the backup to its original location and supports restore without overwriting a newer key.
+- Native CI regression tests cover Windows argument quoting and registry backup/remove/restore behavior.
+
+Not yet implemented or not yet validated:
+- Profile import/export, a dedicated icon picker, and a full profile preview editor.
+- Complete discovery of packaged app extensions and every modern Windows 11 menu provider.
+- Bulk operations, backup cleanup UI, and a permanent-delete workflow.
+- Real Windows 11 Explorer runtime validation, upgrade testing from v0.1.x, and third-party extension compatibility testing.
+
+The current menu inventory is deliberately limited to the registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
+
