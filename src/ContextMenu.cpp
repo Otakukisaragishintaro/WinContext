@@ -2,6 +2,7 @@
 #include <windows.h>
 #include <shobjidl.h>
 #include <shellapi.h>
+#include <shlwapi.h>
 #include <string>
 #include <atomic>
 #include <new>
@@ -206,7 +207,7 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     return TRUE;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(
+extern "C" HRESULT __stdcall LH_DllGetClassObject(
     REFCLSID clsid, REFIID riid, void** object) {
     if (!IsEqualCLSID(clsid, CLSID_LockHunterCommand))
         return CLASS_E_CLASSNOTAVAILABLE;
@@ -219,6 +220,6 @@ extern "C" __declspec(dllexport) HRESULT __stdcall DllGetClassObject(
     return hr;
 }
 
-extern "C" __declspec(dllexport) HRESULT __stdcall DllCanUnloadNow() {
+extern "C" HRESULT __stdcall LH_DllCanUnloadNow() {
     return g_objects.load() == 0 ? S_OK : S_FALSE;
 }
