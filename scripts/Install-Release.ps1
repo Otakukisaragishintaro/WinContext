@@ -1,31 +1,43 @@
 #requires -Version 5.1
 [CmdletBinding()]
-param()
+param(
+    [string]$LockHunterPath = "D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe"
+)
 
 $ErrorActionPreference = "Stop"
+$minimumBuild = 22621
+$currentBuild = [Environment]::OSVersion.Version.Build
+if ($currentBuild -lt $minimumBuild) {
+    throw "Windows 11 22H2 (build 22621) or later is required. Detected build: $currentBuild"
+}
+
 $root = $PSScriptRoot
 $msix = Join-Path $root "LockHunterWin11Menu.msix"
-$certFile = Join-Path $root "LockHunterWin11Menu.cer"
-$lockHunter = "D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe"
+$certificate = Join-Path $root "LockHunterWin11Menu.cer"
+$dll = Join-Path $root "ContextMenu.dll"
+$stub = Join-Path $root "LockHunterMenuStub.exe"
 
-if ([Environment]::OSVersion.Version.Build -lt 22621) {
-    throw "Windows 11 22H2 (build 22621) or later is required."
+foreach ($required in @($msix, $certificate, $dll, $stub)) {
+    if (!(Test-Path -LiteralPath $required -PathType Leaf)) {
+        throw "Required release file is missing: $required"
+    }
 }
-if (!(Test-Path -LiteralPath $lockHunter)) {
-    throw "LockHunter was not found at: $lockHunter. Edit src/Config.h and rebuild if your path differs."
-}
-if (!(Test-Path -LiteralPath $msix) -or !(Test-Path -LiteralPath $certFile)) {
-    throw "The MSIX or signing certificate is missing. Extract the complete release ZIP before running this script."
+if (!(Test-Path -LiteralPath $LockHunterPath -PathType Leaf)) {
+    throw "LockHunter64.exe was not found at '$LockHunterPath'. This test build was compiled for that path. Rebuild after changing src\Config.h if your path differs."
 }
 
-$cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certFile)
-Import-Certificate -FilePath $certFile -CertStoreLocation "Cert:\CurrentUser\Root" | Out-Null
-Import-Certificate -FilePath $certFile -CertStoreLocation "Cert:\CurrentUser\TrustedPeople" | Out-Null
+Write-Host "Installing the test signing certificate for the current Windows user..."
+Import-Certificate -FilePath $certificate -CertStoreLocation "Cert:\CurrentUser\TrustedPeople" | Out-Null
 
+Write-Host "Registering the Windows 11 sparse package..."
 Add-AppxPackage -Path $msix -ExternalLocation $root -ForceUpdateFromAnyVersion
 
+$package = Get-AppxPackage -Name "Local.LockHunter.Win11ContextMenu"
+if (!$package) {
+    throw "Package registration did not complete. Check the PowerShell error above and Windows AppX deployment logs."
+}
+
 Write-Host ""
-Write-Host "LockHunter Win11 Menu has been registered for this Windows user."
-Write-Host "Restart File Explorer if the menu does not appear immediately."
-Write-Host "Signing certificate thumbprint: $($cert.Thumbprint)"
-Write-Host "To remove the package and its test certificate, run scripts\Uninstall-Release.ps1 from the extracted folder."
+Write-Host "Installation completed for the current Windows user."
+Write-Host "Restart File Explorer (or sign out and back in) before testing the menu."
+Write-Host "The LockHunter application and its files were not modified."
