@@ -135,11 +135,21 @@ bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstr
     HKEY source{}, destination{};
     if (RegOpenKeyExW(hive, (parent + L"\\" + keyName).c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &source) != ERROR_SUCCESS)
         return false;
-    if (RegCreateKeyExW(HKEY_CURRENT_USER, backupPath.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
+    HKEY backupRoot{};
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, L"Software\\WinContext\\RegistryBackups", 0, nullptr,
+        REG_OPTION_NON_VOLATILE, KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr) != ERROR_SUCCESS) {
         RegCloseKey(source);
         return false;
     }
+    const size_t separator = backupPath.find_last_of(L"\\");
+    const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
+    if (RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
+        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
+        RegCloseKey(backupRoot);
+        RegCloseKey(source);
+        return false;
+    }
+    RegCloseKey(backupRoot);
     const LONG result = RegCopyTreeW(source, nullptr, destination);
     RegCloseKey(destination);
     RegCloseKey(source);
