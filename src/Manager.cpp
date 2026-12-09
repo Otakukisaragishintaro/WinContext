@@ -350,7 +350,12 @@ void QuickAdd() {
         std::wstring summary = L"即将添加以下右键菜单配置：\n\n";
         for (size_t i = originalCount; i < g_items.size(); ++i) {
             const auto& p = g_items[i];
-            summary += p.name + L"\n" + p.executable + L"\n参数：" + p.arguments + L"\n\n";
+            std::wstring scope;
+            if (p.itemTypes & ProfileFiles) scope += L"文件 ";
+            if (p.itemTypes & ProfileDirectories) scope += L"文件夹 ";
+            if (p.itemTypes & ProfileDrives) scope += L"磁盘 ";
+            summary += p.name + L"\n" + p.executable + L"\n参数：" + p.arguments +
+                L"\n生效范围：" + scope + L"\n\n";
         }
         summary += L"确认保存这些配置，并安装 / 更新 WinContext 资源管理器扩展吗？";
         if (MessageBoxW(g_window, summary.c_str(), L"确认一键配置", MB_YESNO | MB_ICONQUESTION) == IDYES) {
