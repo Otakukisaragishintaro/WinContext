@@ -292,17 +292,40 @@ bool AddPreset(const std::wstring& id, const std::wstring& name, const std::wstr
     return true;
 }
 
+bool AddSingleDetectedPreset(const std::wstring& idPrefix, const std::wstring& name,
+    const std::vector<std::wstring>& candidates, DWORD itemTypes,
+    bool& added, std::wstring& warnings) {
+    std::vector<std::wstring> valid;
+    for (const auto& candidate : candidates) {
+        if (candidate.empty() || !PathFileExistsW(candidate.c_str())) continue;
+        const bool duplicate = std::any_of(valid.begin(), valid.end(),
+            [&](const std::wstring& current) { return _wcsicmp(current.c_str(), candidate.c_str()) == 0; });
+        if (!duplicate) valid.push_back(candidate);
+    }
+    if (valid.size() > 1) {
+        warnings += name + L"：检测到多个安装位置，请使用手动浏览选择要使用的版本。\n";
+        return false;
+    }
+    if (valid.size() == 1) {
+        const bool result = AddPreset(idPrefix + std::to_wstring(GetTickCount64()), name, valid.front(), itemTypes);
+        added |= result;
+        return result;
+    }
+    return false;
+}
+
 void QuickAdd() {
     bool added = false;
     const DWORD common = ProfileFiles | ProfileDirectories;
+    std::wstring warnings;
+
     std::vector<std::wstring> sevenZipPaths = {
         EnvPath(L"ProgramFiles", L"\\7-Zip\\7zFM.exe"),
         EnvPath(L"ProgramFiles(x86)", L"\\7-Zip\\7zFM.exe")
     };
     const auto registeredSevenZip = FindUninstallLocations(false);
     sevenZipPaths.insert(sevenZipPaths.end(), registeredSevenZip.begin(), registeredSevenZip.end());
-    for (const auto& path : sevenZipPaths)
-        added |= AddPreset(L"preset-7zip-" + std::to_wstring(g_items.size()), L"7-Zip 打开", path, common);
+    AddSingleDetectedPreset(L"preset-7zip-", L"7-Zip 打开", sevenZipPaths, common, added, warnings);
 
     std::vector<std::wstring> zsPaths = {
         EnvPath(L"ProgramFiles", L"\\7-Zip-ZS\\7zFM.exe"),
@@ -312,25 +335,25 @@ void QuickAdd() {
     };
     const auto registeredZs = FindUninstallLocations(true);
     zsPaths.insert(zsPaths.end(), registeredZs.begin(), registeredZs.end());
-    for (const auto& path : zsPaths)
-        added |= AddPreset(L"preset-7zipzs-" + std::to_wstring(g_items.size()), L"7-Zip ZS 打开", path, common);
+    AddSingleDetectedPreset(L"preset-7zipzs-", L"7-Zip ZS 打开", zsPaths, common, added, warnings);
 
     std::vector<std::wstring> lockHunterPaths = {
         EnvPath(L"ProgramFiles", L"\\LockHunter\\LockHunter64.exe"),
         EnvPath(L"ProgramFiles(x86)", L"\\LockHunter\\LockHunter64.exe")
     };
-    for (const auto& path : lockHunterPaths)
-        added |= AddPreset(L"preset-lockhunter-" + std::to_wstring(g_items.size()),
-            L"使用 LockHunter 检查占用", path, common | ProfileDrives);
+    AddSingleDetectedPreset(L"preset-lockhunter-", L"使用 LockHunter 检查占用",
+        lockHunterPaths, common | ProfileDrives, added, warnings);
 
     if (added) {
         Persist();
         Status(L"已添加检测到的常用软件。请检查路径和参数后再使用。");
-    } else {
+    } else if (warnings.empty()) {
         MessageBoxW(g_window,
             L"没有检测到尚未添加的 7-Zip、7-Zip ZS 或 LockHunter 默认安装路径。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
             L"未发现可添加的软件", MB_ICONINFORMATION);
     }
+    if (!warnings.empty())
+        MessageBoxW(g_window, warnings.c_str(), L"发现多个安装位置", MB_ICONINFORMATION);
 }
 
 enum : int {
