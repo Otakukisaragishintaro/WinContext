@@ -58,8 +58,6 @@ jobs:
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
           $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/Square44.png"), [Convert]::FromBase64String($smallLogo64.Trim()))
-          $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
-          [IO.File]::WriteAllBytes((Join-Path $stage "Assets/Square44.png"), [Convert]::FromBase64String($smallLogo64.Trim()))
 
           $msix = Join-Path $dist "LockHunterWin11Menu.msix"
           & $makeAppx.FullName pack /d $stage /p $msix /o
@@ -120,7 +118,8 @@ jobs:
           artifacts: LockHunterWin11Menu-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: true
-          makeLatest: true
+          prerelease: true
+          makeLatest: false
           body: |
             Initial Windows x64 test build.
 
