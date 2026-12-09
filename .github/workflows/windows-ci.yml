@@ -1,0 +1,34 @@
+name: Windows source validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-x64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile context-menu COM DLL
+        shell: cmd
+        run: cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib
+
+      - name: Compile sparse-package host
+        shell: cmd
+        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
+
+      - name: Validate package manifest XML
+        shell: pwsh
+        run: |
+          [xml]$manifest = Get-Content -Raw Package/AppxManifest.xml
+          if (-not $manifest.Package) { throw "Package root element is missing." }
+          Write-Host "Manifest XML is well-formed."
