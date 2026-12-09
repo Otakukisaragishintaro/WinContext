@@ -21,7 +21,7 @@ The extension passes the selected item's full path to LockHunter and opens its g
 
 The LockHunter portable edition does not install its Explorer integration. LockHunter's own manual documents command-line path arguments for files, folders, and drive roots (for example, K:), while the portable edition does not add the Explorer context-menu entry.
 
-This project explores the supported Windows 11 packaged-desktop-app route: a native IExplorerCommand COM server registered through a sparse MSIX package.
+This project explores the supported Windows 11 packaged-desktop-app route: a native IExplorerCommand COM server registered through a MSIX package.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 The developer build scripts are available under [scripts/](scripts/). Once the first CI build succeeds, the Windows x64 test package will be attached to [GitHub Releases](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases). See [docs/BUILD.md](docs/BUILD.md) for installation and validation steps.
 
-The current prototype uses a development certificate and a sparse package. This is suitable only for local development/testing. It is not a signed public release.
+The test build uses a per-build self-signed certificate and a self-contained MSIX package. It is intended for local testing only, not production deployment.
 
 ## Safety
 
