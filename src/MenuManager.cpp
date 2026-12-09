@@ -345,7 +345,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     HKEY hive = GetHive(entry.hive);
     HKEY parent{};
     if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | DELETE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
-        error = L"没有权限修改该注册表位置。HKLM 项目需要以管理员身份重新打开 WinContext。";
+        error = L"没有权限修改该注册表位置。HKLM 项目需要以管理员身份重新打开 WinContext. [PARENT_OPEN_FAILED]";
         return false;
     }
 
@@ -415,7 +415,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     const std::wstring backupPath = MakeBackupKey(disabledName);
     if (!CreateRegistryBackup(hive, entry.parentPath, entry.keyName, backupPath)) {
         RegCloseKey(parent);
-        error = L"无法创建注册表备份快照，操作已取消。";
+        error = L"无法创建注册表备份快照，操作已取消. [BACKUP_CREATE_FAILED]";
         return false;
     }
 
@@ -424,7 +424,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         RegCloseKey(parent);
         // Keep the snapshot even when the active registration could not be removed.
         error = deleteResult == ERROR_ACCESS_DENIED
-            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
+            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext. [REGISTRY_DELETE_FAILED]"
             : L"无法从活动菜单注册位置移除该项目；未完成更改。";
         return false;
     }
@@ -451,7 +451,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
             if (backup) RegCloseKey(backup);
         }
         RegCloseKey(parent);
-        error = L"操作记录写入失败，已尝试从备份恢复原始菜单项。";
+        error = L"操作记录写入失败，已尝试从备份恢复原始菜单项. [JOURNAL_SAVE_FAILED]";
         return false;
     }
     RegCloseKey(parent);
