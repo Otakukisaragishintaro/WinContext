@@ -1,3 +1,29 @@
 #pragma once
-// The user selects LockHunter64.exe during installation.
-// Path: %LOCALAPPDATA%\LockHunterWin11Menu\config.ini
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <string>
+#include <vector>
+
+enum ProfileItemType : DWORD {
+    ProfileFiles = 0x01,
+    ProfileDirectories = 0x02,
+    ProfileDrives = 0x04
+};
+
+struct ToolProfile {
+    std::wstring id;
+    std::wstring name;
+    std::wstring executable;
+    std::wstring icon;
+    std::wstring arguments;
+    DWORD itemTypes = ProfileFiles | ProfileDirectories;
+    bool enabled = true;
+    bool passSelectionAsList = false;
+};
+
+std::wstring GetProfileStorePath();
+bool LoadProfiles(std::vector<ToolProfile>& profiles);
+bool SaveProfiles(const std::vector<ToolProfile>& profiles);
+bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& selectedPaths, DWORD* errorCode = nullptr);
+std::wstring QuoteWindowsArgument(const std::wstring& value);
+bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path);
