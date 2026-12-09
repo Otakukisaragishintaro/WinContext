@@ -379,7 +379,7 @@ void DisableSelectedMenuEntry() {
         return;
     }
     const std::wstring prompt = L"确定从右键菜单中移除“" + entry.displayName +
-        L"”吗？\n\nWinContext 会先复制完整注册表子树作为备份，再将该菜单注册项改名隔离。不会注销共享 COM 类，也不会删除目标程序。此操作可恢复。";
+        L"”吗？\n\nWinContext 会先复制完整注册表子树作为备份，再移除该菜单对应的注册项。不会注销共享 COM 类，也不会删除目标程序。此操作可恢复。";
     if (MessageBoxW(g_menuWindow, prompt.c_str(), L"可恢复地移除菜单项", MB_YESNO | MB_ICONWARNING) != IDYES) return;
     std::wstring error;
     if (!SetMenuEntryDisabled(entry, true, error)) {
