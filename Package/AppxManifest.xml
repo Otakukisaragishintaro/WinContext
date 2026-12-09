@@ -40,7 +40,7 @@
         Description="LockHunter Windows 11 context menu"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\StoreLogo.png"
-        Square44x44Logo="Assets\StoreLogo.png" />
+        Square44x44Logo="Assets\Square44.png" />
       <Extensions>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
