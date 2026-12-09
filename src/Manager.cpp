@@ -359,7 +359,14 @@ void QuickAdd() {
         }
         summary += L"确认保存这些配置，并安装 / 更新 WinContext 资源管理器扩展吗？";
         if (MessageBoxW(g_window, summary.c_str(), L"确认一键配置", MB_YESNO | MB_ICONQUESTION) == IDYES) {
-            if (Persist()) RunPackageScript(L"Install-Release.ps1");
+            if (Persist()) {
+                RunPackageScript(L"Install-Release.ps1");
+            } else {
+                g_items.resize(originalCount);
+                g_selected = originalCount ? static_cast<int>(originalCount) - 1 : -1;
+                RefreshList();
+                if (g_selected >= 0) ShowSelected();
+            }
         } else {
             g_items.resize(originalCount);
             g_selected = originalCount ? static_cast<int>(originalCount) - 1 : -1;
