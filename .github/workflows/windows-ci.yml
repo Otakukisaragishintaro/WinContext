@@ -68,7 +68,7 @@ jobs:
           & $makeAppx.FullName pack /d $stage /p $msix /o
           if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed." }
 
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "WinContext test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
           $cer = Join-Path $dist "LockHunterWin11Menu.cer"
           $pfx = Join-Path $env:RUNNER_TEMP "LockHunterWin11Menu.pfx"
           $passwordText = [Guid]::NewGuid().ToString("N")
@@ -99,8 +99,8 @@ jobs:
             "",
             "Keep the manager, MSIX, certificate and PowerShell support scripts together.",
             "The GUI invokes the included scripts silently and requests UAC when needed.",
-            "Uninstall removes the menu package, test certificate and saved path only.",
-            "Third-party applications are never deleted or modified.",
+            "Uninstall removes the package and its test certificate; user profiles and registry backup records are preserved.",
+            "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
             "Windows 11 26H2 runtime behavior has not yet been independently verified.",
