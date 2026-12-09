@@ -20,7 +20,7 @@ jobs:
 
       - name: Compile context-menu COM DLL
         shell: cmd
-        run: cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib
+        run: cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib src\ContextMenu.def
 
       - name: Compile sparse-package host
         shell: cmd
