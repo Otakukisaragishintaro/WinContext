@@ -69,20 +69,24 @@ bool SaveJournal(const std::vector<JournalRecord>& records) {
     if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     const std::wstring temp = path + L".tmp";
     DeleteFileW(temp.c_str());
-    WritePrivateProfileStringW(L"Journal", L"Count", std::to_wstring(records.size()).c_str(), temp.c_str());
+    bool ok = WritePrivateProfileStringW(L"Journal", L"Count", std::to_wstring(records.size()).c_str(), temp.c_str()) != FALSE;
     for (size_t i = 0; i < records.size(); ++i) {
         const std::wstring section = L"Entry" + std::to_wstring(i);
         const auto& r = records[i];
-        WritePrivateProfileStringW(section.c_str(), L"Hive", r.hive.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Parent", r.parent.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Original", r.original.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Disabled", r.disabled.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Display", r.display.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Context", r.context.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Backup", r.backup.c_str(), temp.c_str());
-        WritePrivateProfileStringW(section.c_str(), L"Restored", r.restored ? L"1" : L"0", temp.c_str());
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Hive", r.hive.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Parent", r.parent.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Original", r.original.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Disabled", r.disabled.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Display", r.display.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Context", r.context.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Backup", r.backup.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Restored", r.restored ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
     }
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
+    if (!ok) {
+        DeleteFileW(temp.c_str());
+        return false;
+    }
     return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
