@@ -21,7 +21,9 @@ The current prototype contains:
 - `src/Stub.cpp`: a minimal full-trust application host for the sparse package.
 - `src/ContextMenu.def`: explicit COM DLL exports.
 - `Package/AppxManifest.xml`: COM and File Explorer context-menu registrations.
-- `Build-And-Install.ps1`: local compile, package, sign, and per-user install flow.
+- `scripts/Build-And-Install.ps1`: local compile, package, sign, and per-user install flow.
+- `scripts/Install-Release.ps1`: install a prebuilt test package.
+- `scripts/Uninstall-Release.ps1`: remove the test package and its test certificate.
 
 The LockHunter executable path is configured in `src/Config.h`. Edit that file before building if your portable copy is stored elsewhere.
 
@@ -31,9 +33,9 @@ The LockHunter executable path is configured in `src/Config.h`. Edit that file b
 
        D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe
 
-2. Open an elevated or normal PowerShell session as appropriate for your development environment. Package registration is per-user; do not run the build elevated unless your local setup requires it.
-3. Run `Build-And-Install.ps1`.
-5. If the package installs, close and reopen File Explorer. If the menu does not refresh, restart File Explorer or sign out and back in.
+2. Open a normal PowerShell session. Package registration is per-user; do not run the build elevated unless your local setup requires it.
+3. Run `scripts/Build-And-Install.ps1`.
+4. If the package installs, close and reopen File Explorer. If the menu does not refresh, restart File Explorer or sign out and back in.
 
 The script creates a local development signing certificate and imports it into the current user's Trusted People store. Review the script before running it. Do not distribute the generated private PFX file.
 
