@@ -74,11 +74,11 @@ bool RunPackageScript(const wchar_t* script) {
 
 HWND Control(DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
     int x, int y, int w, int h, int id) {
-    HWND h = CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style,
+    HWND control = CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style,
         x, y, w, h, g_window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
         GetModuleHandleW(nullptr), nullptr);
-    SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
-    return h;
+    SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+    return control;
 }
 
 void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
@@ -384,7 +384,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case IDC_INSTALL: RunPackageScript(L"Install-Release.ps1"); return 0;
         case IDC_UNINSTALL:
             if (MessageBoxW(g_window, L"确定卸载 WinContext 资源管理器扩展吗？\n\n不会删除已配置的第三方软件，也会保留 WinContext 配置文件。", L"确认卸载", MB_YESNO | MB_ICONQUESTION) == IDYES) RunPackageScript(L"Uninstall-Release.ps1");
-            return 0;\n        case IDC_INSTALL: RunPackageScript(L\"Install-Release.ps1\"); return 0;\n        case IDC_UNINSTALL:\n            if (MessageBoxW(g_window, L\"确定卸载 WinContext 资源管理器扩展吗？\\n\\n不会删除已配置的第三方软件，也会保留 WinContext 配置文件。\", L\"确认卸载\", MB_YESNO | MB_ICONQUESTION) == IDYES) RunPackageScript(L\"Uninstall-Release.ps1\");\n            return 0;
+            return 0;
         }
         break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
