@@ -6,13 +6,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish the v0.1.4 GUI installer test release after a successful build"
-        required: false
-        type: boolean
-        default: false
-
 permissions:
   contents: write
 
@@ -33,11 +26,11 @@ jobs:
 
       - name: Compile sparse-package host
         shell: cmd
-        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
+        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextHost.exe
 
       - name: Compile GUI installer and uninstaller
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
+        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
 
       - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
@@ -57,13 +50,13 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dist, (Join-Path $stage "Assets") | Out-Null
           Copy-Item "Package/AppxManifest.xml" $stage
           Copy-Item "ContextMenu.dll" $stage
-          Copy-Item "LockHunterMenuStub.exe" $stage
+          Copy-Item "WinContextHost.exe" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
           $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/Square44.png"), [Convert]::FromBase64String($smallLogo64.Trim()))
 
-          $msix = Join-Path $dist "LockHunterWin11Menu.msix"
+          $msix = Join-Path $dist "WinContext.msix"
           & $makeAppx.FullName pack /d $stage /p $msix /o
           if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed." }
 
@@ -82,59 +75,38 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "SignTool could not verify the signed MSIX." }
           Remove-Item -LiteralPath $pfx -Force
 
-          Copy-Item "LockHunterMenuManager.exe" $dist
+          Copy-Item "WinContextManager.exe" $dist
           Copy-Item "scripts/Install-Release.ps1" $dist
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "LockHunter Win11 Menu - Windows x64 GUI test build",
+            "WinContext - Windows x64 GUI test build",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
-            "2. Double-click LockHunterMenuManager.exe.",
-            "3. Browse to your LockHunter64.exe file.",
-            "4. Click Install / Update. Approve the Windows UAC prompt.",
-            "5. To remove the extension, open the manager and click Uninstall.",
+            "2. Double-click WinContextManager.exe.",
+            "3. Add an application profile or use Quick Add to detect supported applications.",
+            "4. Click Install / Update Extension. Approve the Windows UAC prompt.",
+            "5. To remove the extension, open the manager and click Uninstall Extension.",
             "6. Restart File Explorer if the menu does not appear or remains visible.",
             "",
             "Keep the manager, MSIX, certificate and PowerShell support scripts together.",
             "The GUI invokes the included scripts silently and requests UAC when needed.",
             "Uninstall removes the menu package, test certificate and saved path only.",
-            "Your LockHunter application and executable are never deleted or modified.",
+            "Third-party applications are never deleted or modified.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
             "Windows 11 26H2 runtime behavior has not yet been independently verified.",
-            "Report results at https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/issues"
+            "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
           $hash = (Get-FileHash -Algorithm SHA256 $msix).Hash
           Set-Content -Encoding ASCII (Join-Path $dist "MSIX-SHA256.txt") $hash
-          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $PWD "LockHunterWin11Menu-Windows-x64.zip") -Force
+          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $PWD "WinContext-Windows-x64.zip") -Force
 
       - name: Upload test package
         uses: actions/upload-artifact@v4
         with:
-          name: LockHunterWin11Menu-Windows-x64
-          path: LockHunterWin11Menu-Windows-x64.zip
+          name: WinContext-Windows-x64
+          path: WinContext-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish GUI installer test release
-        if: (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
-        uses: ncipollo/release-action@v1
-        with:
-          tag: v0.1.4
-          name: LockHunter Win11 Menu v0.1.4 - GUI installer
-          artifacts: LockHunterWin11Menu-Windows-x64.zip
-          artifactErrorsFailBuild: true
-          generateReleaseNotes: true
-          prerelease: true
-          makeLatest: false
-          body: |
-            v0.1.4 adds a small native Windows GUI for installation, executable-path selection, updating and uninstalling.
-
-            - Double-click LockHunterMenuManager.exe; no manual PowerShell commands are required.
-            - Browse for LockHunter64.exe and install/update the Explorer menu extension.
-            - Uninstall removes only the extension, its test signing certificate and saved path; it does not delete LockHunter.
-            - The manager requests administrator approval through Windows UAC when needed.
-
-            **Important:** This is an experimental self-signed test release. Windows 11 26H2 runtime behavior has not been independently verified. Keep all files from the ZIP together.
