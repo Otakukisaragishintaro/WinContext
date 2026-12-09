@@ -33,7 +33,7 @@ cl /nologo /DUNICODE /D_UNICODE "$src\Stub.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$
 "@
 $compileFile = Join-Path $out "compile.cmd"
 Set-Content -LiteralPath $compileFile -Value $compile -Encoding ASCII
-& $env:ComSpec /d /c $compileFile
+& $env:ComSpec /d /c ('"' + $compileFile + '"' )
 if ($LASTEXITCODE -ne 0) { throw "MSVC compilation failed." }
 
 Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
