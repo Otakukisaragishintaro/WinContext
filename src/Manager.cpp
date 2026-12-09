@@ -299,6 +299,8 @@ void QuickAdd() {
         EnvPath(L"ProgramFiles", L"\\7-Zip\\7zFM.exe"),
         EnvPath(L"ProgramFiles(x86)", L"\\7-Zip\\7zFM.exe")
     };
+    const auto registeredSevenZip = FindUninstallLocations(false);
+    sevenZipPaths.insert(sevenZipPaths.end(), registeredSevenZip.begin(), registeredSevenZip.end());
     for (const auto& path : sevenZipPaths)
         added |= AddPreset(L"preset-7zip-" + std::to_wstring(g_items.size()), L"7-Zip 打开", path, common);
 
@@ -308,6 +310,8 @@ void QuickAdd() {
         EnvPath(L"ProgramFiles(x86)", L"\\7-Zip-ZS\\7zFM.exe"),
         EnvPath(L"ProgramFiles(x86)", L"\\7-Zip ZS\\7zFM.exe")
     };
+    const auto registeredZs = FindUninstallLocations(true);
+    zsPaths.insert(zsPaths.end(), registeredZs.begin(), registeredZs.end());
     for (const auto& path : zsPaths)
         added |= AddPreset(L"preset-7zipzs-" + std::to_wstring(g_items.size()), L"7-Zip ZS 打开", path, common);
 
