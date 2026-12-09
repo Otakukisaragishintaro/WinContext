@@ -25,7 +25,7 @@ HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{};
 std::vector<ToolProfile> g_items;
 int g_selected = -1;
-bool g_loading = false;
+bool g_loading = false;\n\nstd::wstring GetManagerFolder() {\n    wchar_t path[32768]{};\n    DWORD n = GetModuleFileNameW(nullptr, path, _countof(path));\n    if (!n || n >= _countof(path)) return L\".\";\n    std::wstring value(path, n);\n    const size_t slash = value.find_last_of(L\"\\\\/\");\n    return slash == std::wstring::npos ? L\".\" : value.substr(0, slash);\n}\n\nbool RunPackageScript(const wchar_t* script) {\n    const std::wstring fullPath = GetManagerFolder() + L\"\\\\\" + script;\n    if (!PathFileExistsW(fullPath.c_str())) {\n        MessageBoxW(g_window, (L\"找不到安装脚本：\\n\" + fullPath).c_str(), L\"文件缺失\", MB_ICONERROR);\n        return false;\n    }\n    std::wstring params = L\"-NoProfile -ExecutionPolicy Bypass -File \\\"\" + fullPath + L\"\\\"\";\n    SHELLEXECUTEINFOW info{}; info.cbSize = sizeof(info); info.fMask = SEE_MASK_NOCLOSEPROCESS;\n    info.lpVerb = L\"runas\"; info.lpFile = L\"powershell.exe\"; info.lpParameters = params.c_str();\n    info.lpDirectory = GetManagerFolder().c_str(); info.nShow = SW_HIDE;\n    if (!ShellExecuteExW(&info)) {\n        if (GetLastError() != ERROR_CANCELLED) MessageBoxW(g_window, L\"无法启动安装操作。\", L\"启动失败\", MB_ICONERROR);\n        return false;\n    }\n    Status(L\"正在执行安装操作，请稍候……\");\n    WaitForSingleObject(info.hProcess, INFINITE);\n    DWORD code = 1; GetExitCodeProcess(info.hProcess, &code); CloseHandle(info.hProcess);\n    if (code == 0) { Status(L\"扩展安装操作完成。必要时重新启动资源管理器。\"); return true; }\n    Status(L\"安装操作未成功完成，请检查 PowerShell 输出或 Windows 应用部署日志。\");\n    return false;\n}\n
 
 HWND Control(DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
     int x, int y, int w, int h, int id) {
@@ -329,7 +329,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case IDC_DELETE: DeleteSelected(); return 0;
         case IDC_TOGGLE: ToggleSelected(); return 0;
         case IDC_QUICK: QuickAdd(); return 0;
-        case IDC_SCAN: ScanSystemMenus(); return 0;
+        case IDC_SCAN: ScanSystemMenus(); return 0;\n        case IDC_INSTALL: RunPackageScript(L\"Install-Release.ps1\"); return 0;\n        case IDC_UNINSTALL:\n            if (MessageBoxW(g_window, L\"确定卸载 WinContext 资源管理器扩展吗？\\n\\n不会删除已配置的第三方软件，也会保留 WinContext 配置文件。\", L\"确认卸载\", MB_YESNO | MB_ICONQUESTION) == IDYES) RunPackageScript(L\"Uninstall-Release.ps1\");\n            return 0;
         }
         break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
