@@ -39,6 +39,8 @@ if ($LASTEXITCODE -ne 0) { throw "MSVC compilation failed." }
 Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path (Join-Path $stage "Assets") | Out-Null
 Copy-Item (Join-Path $package "AppxManifest.xml") $stage
+Copy-Item (Join-Path $out "ContextMenu.dll") $stage
+Copy-Item (Join-Path $out "LockHunterMenuStub.exe") $stage
 $logoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\StoreLogo.png.base64")
 [IO.File]::WriteAllBytes((Join-Path $stage "Assets\StoreLogo.png"), [Convert]::FromBase64String($logoBase64.Trim()))
 $smallLogoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\Square44.png.base64")
@@ -57,7 +59,7 @@ Import-Certificate -FilePath $certFile -CertStoreLocation "Cert:\CurrentUser\Tru
 & $signTool.FullName sign /fd SHA256 /f $pfxFile /p $plainPassword $msix
 if ($LASTEXITCODE -ne 0) { throw "MSIX signing failed." }
 
-Add-AppxPackage -Path $msix -ExternalLocation $out -ForceUpdateFromAnyVersion
+Add-AppxPackage -Path $msix -ForceUpdateFromAnyVersion
 Write-Host "Development package installed for the current user."
 Write-Host "Restart File Explorer if the new menu command does not appear."
 Write-Host "Keep the generated PFX private. Never commit or distribute it."
