@@ -15,7 +15,7 @@ LockHunter Win11 Menu is an independent community project intended to bring a fi
 
 The extension passes the selected item's full path to LockHunter and opens its graphical interface. It does **not** automatically request unlock, delete, permanent-delete, or process-termination operations.
 
-> **Project status: experimental prototype.** The initial source is being published for review and development. It has not yet been built and tested on a real Windows 11 installation, and no ready-to-install release is available yet. Do not treat the current source as a production installer.
+> **Project status: experimental v0.1.0 test release available.** The x64 COM DLL and self-contained MSIX package passed the Windows CI build and MakeAppx manifest/package validation. It has not yet been installed and runtime-tested on a real Windows 11 26H2 machine. Treat it as a test build, not a production installer.
 
 ## Why this exists
 
@@ -43,7 +43,7 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 ## Build and install
 
-The developer build scripts are available under [scripts/](scripts/). Once the first CI build succeeds, the Windows x64 test package will be attached to [GitHub Releases](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases). See [docs/BUILD.md](docs/BUILD.md) for installation and validation steps.
+Download the [v0.1.0 Windows x64 test package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip). Extract the ZIP, confirm the LockHunter path below, then run `Install-Release.ps1` from PowerShell. See [docs/BUILD.md](docs/BUILD.md) for installation, uninstall, and validation steps.
 
 The test build uses a per-build self-signed certificate and a self-contained MSIX package. It is intended for local testing only, not production deployment.
 
@@ -69,11 +69,13 @@ Edit `src/Config.h` to point to your own LockHunter64.exe before building.
 - [x] Define the Windows 11 native context-menu architecture
 - [x] Add a configurable LockHunter executable path in `src/Config.h`
 - [x] Add initial manifest registrations for files, folders, and drives
-- [ ] Validate manifest schema and package registration on Windows
-- [ ] Build x64 COM DLL and sparse MSIX on Windows
+- [x] Validate manifest schema and package generation with MakeAppx on Windows CI
+- [ ] Validate package registration and COM activation on Windows 11 26H2
+- [x] Build x64 COM DLL and self-contained MSIX on Windows CI
 - [ ] Test file, folder, fixed-drive, and removable-drive selections
-- [ ] Add robust install/uninstall and upgrade handling
-- [ ] Add CI build and publish a signed/reproducible release
+- [x] Add per-user install and uninstall scripts
+- [ ] Validate upgrade handling on a real Windows 11 installation
+- [x] Add CI build and publish a self-signed test release
 - [ ] Test on Windows 11 26H2
 
 ## References
