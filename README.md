@@ -1,84 +1,96 @@
-# LockHunter Win11 Menu
+# WinContext
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Status](https://img.shields.io/badge/status-experimental-orange)](#project-status)
+[![Status](https://img.shields.io/badge/status-prototype-orange)](#project-status)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**A native Windows 11 File Explorer context-menu extension for LockHunter Portable.**
+**WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
 
-LockHunter Win11 Menu is an independent community project intended to bring a first-layer Windows 11 context-menu command to a portable LockHunter installation. The planned targets are:
+The project is evolving from a LockHunter-specific proof of concept into a configurable platform for tools that lack a native Windows 11 first-layer context-menu entry. Examples include classic 7-Zip builds, 7-Zip ZS, LockHunter Portable, image utilities, developer tools, and user-defined executables.
 
-- Files
-- Folders
-- Local and removable drives (including USB drives)
+## Project status
 
-The extension passes the selected item's full path to LockHunter and opens its graphical interface. It does **not** automatically request unlock, delete, permanent-delete, or process-termination operations.
+**Generic-platform transition in progress.** The existing prototype proves the packaged IExplorerCommand + sparse MSIX + native GUI installation path. The currently published v0.1.x package still contains the original LockHunter-specific command and configuration. It is not yet the general-purpose multi-tool manager described by the target design.
 
-> **Project status: experimental v0.1.4 GUI test release.** The x64 COM DLL and self-contained MSIX package are built and validated by Windows CI. The GUI installer is also compiled by CI. Runtime behavior still needs validation on a real Windows 11 26H2 machine.
+Do not install a future generic build over an existing v0.1.x package until the migration/uninstall behavior is documented. The package identity is intentionally retained during the transition to avoid silently orphaning existing installations.
 
-## Why this exists
+## Goals
 
-The LockHunter portable edition does not install its Explorer integration. LockHunter's own manual documents command-line path arguments for files, folders, and drive roots (for example, K:), while the portable edition does not add the Explorer context-menu entry.
+- Add a configurable context-menu entry for a user-selected desktop program.
+- Support classic applications that do not provide a modern Windows 11 context-menu integration.
+- Let users configure the displayed menu name, executable path, icon, arguments, and applicable shell item types.
+- Support files, folders, drives, and removable storage where the Windows shell registration model permits.
+- Support multiple tool profiles without installing a separate COM extension or MSIX package for each program.
+- Provide GUI-based add, edit, enable, disable, remove, import, and export operations.
+- Preserve Unicode paths and correctly handle spaces, quotes, and multiple selected items.
+- Never silently elevate user-configured applications or append destructive command-line options.
 
-This project explores the supported Windows 11 packaged-desktop-app route: a native IExplorerCommand COM server registered through a MSIX package.
+## Target examples
+
+| Tool | Intended use |
+|---|---|
+| 7-Zip | Add a configurable archive/extract entry for selected files and folders |
+| 7-Zip ZS | Add a separate profile for the Zstandard-enabled build |
+| LockHunter Portable | Open the selected file, folder, or drive in LockHunter |
+| Custom executable | Pass selected paths to any compatible command-line or GUI tool |
+
+WinContext will not assume that different builds of a program use identical command-line switches. Users will be able to define the argument template explicitly.
+
+## Target architecture
+
+1. **Native GUI manager** — edit tool profiles and manage installation.
+2. **Per-user profile store** — keep each menu's title, executable, icon, argument template, and supported item types.
+3. **Shared Explorer command provider** — load profiles and dispatch the selected shell items to the configured executable.
+4. **Sparse MSIX package** — provide the Windows 11 package identity and register the shared COM provider.
+5. **Installer and trust manager** — install/update/remove the package and its own test-signing certificate.
+
+A single project-owned package signing certificate can sign successive builds of this project. It is not a universal certificate for third-party applications, does not sign 7-Zip or other target programs, and should not be treated as a general Windows publisher identity. Each user's selected program remains an external executable.
 
 ## Requirements
 
-- Windows 11 22H2 (build 22621) or later. Windows 11 26H2 is within the intended OS range, subject to validation.
+- Windows 11 22H2 (build 22621) or later is the current target.
 - 64-bit Windows.
-- A legitimate LockHunter 64-bit portable copy. The application is not bundled or redistributed here.
+- A compatible executable for each menu profile; third-party applications are not bundled.
 
-## Install and uninstall (GUI)
+## Current test build
 
-1. Download the [v0.1.4 Windows x64 package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip).
-2. Extract the entire ZIP to a permanent folder.
-3. Double-click `LockHunterMenuManager.exe`.
-4. Browse to your `LockHunter64.exe` and click **安装 / 更新**. Approve the Windows UAC prompt.
-5. To remove the context-menu extension, open the same manager and click **卸载**.
+The existing v0.1.4 release is still the LockHunter-specific GUI prototype:
 
-The manager detects whether the extension is installed, displays the saved executable path, and provides a file picker. It launches the bundled installation/uninstallation support scripts in the background and requests administrator permission through Windows UAC. Keep the manager, MSIX, certificate, and support scripts together in the extracted folder.
+- [Download v0.1.4 Windows x64 prototype](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
+- [View v0.1.4 release notes](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/tag/v0.1.4)
 
-Uninstall removes the context-menu package, its test signing certificate, and the saved path. It does **not** delete or modify LockHunter itself.
+It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GUI asks for LockHunter64.exe, and its shell command is hard-coded for LockHunter.
 
-## Intended behavior
+## Development roadmap
 
-| Explorer selection | Planned menu |
-|---|---|
-| File | Use LockHunter to inspect what is locking this item |
-| Folder | Use LockHunter to inspect what is locking this item |
-| Local/removable drive | Use LockHunter to inspect what is locking this item |
+- [x] Build a native Windows 11 IExplorerCommand proof of concept.
+- [x] Package the COM extension using a sparse MSIX package.
+- [x] Add UAC-aware installation and uninstallation scripts.
+- [x] Add a native GUI installer prototype.
+- [ ] Replace the LockHunter-only command with a profile-driven command dispatcher.
+- [ ] Define a versioned profile schema for executable, menu title, icon, argument template, and item-type filters.
+- [ ] Support multiple configured tools and multiple selected shell items.
+- [ ] Add GUI profile management (add/edit/enable/disable/remove).
+- [ ] Add safe argument expansion and robust Windows command-line quoting.
+- [ ] Add presets for 7-Zip, 7-Zip ZS, and LockHunter without bundling their binaries.
+- [ ] Add configuration import/export and migration from the LockHunter-only prototype.
+- [ ] Validate registration, COM activation, menu rendering, and invocation on Windows 11 26H2.
 
-The menu should appear in the modern Windows 11 context menu, not only under **Show more options**, once the packaged extension is correctly built, registered, and validated.
+## Safety and compatibility
 
-## Safety
-
-- The context-menu command only opens LockHunter with the selected path.
-- It does not append /unlock, /delete, /delperm, /kill, or /silent.
-- Review LockHunter's findings before taking action.
-- Unlocking files in use can disrupt applications. Do not force-close processes or remove files unless you understand the consequences.
-- LockHunter may require elevation for some operations.
-
-## Roadmap
-
-- [x] Create repository and document project scope
-- [x] Define the Windows 11 native context-menu architecture
-- [x] Read a per-user LockHunter executable path selected during installation
-- [x] Add initial manifest registrations for files, folders, and drives
-- [x] Validate manifest schema and package generation with MakeAppx on Windows CI
-- [x] Build x64 COM DLL and self-contained MSIX on Windows CI
-- [x] Add a simple native GUI for path selection, installation/update, and uninstall
-- [ ] Validate package registration and COM activation on Windows 11 26H2
-- [ ] Test file, folder, fixed-drive, and removable-drive selections
-- [ ] Validate upgrade handling on a real Windows 11 installation
-- [ ] Test the GUI installer and uninstaller on Windows 11 26H2
+- User-configured programs are launched with normal user privileges by default.
+- No destructive switches are injected automatically.
+- Arguments are profile-defined and must be previewable before saving.
+- Multi-selection behavior must be explicit per profile; do not silently drop selected items.
+- The shell extension must remain fast. Avoid file scanning, network access, and slow configuration work in Explorer menu callbacks.
+- The manager must not delete or modify third-party executables during uninstall.
 
 ## References
 
-- [LockHunter user manual](https://lockhunter.com/manual.htm) — command-line syntax and portable-edition notes.
 - [Microsoft: Add a File Explorer context menu command to a packaged desktop app](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/integrate-packaged-app-with-file-explorer)
 - [Microsoft: desktop10:ItemType](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-desktop10-itemtype)
 
-## Third-party trademarks
+## Trademarks
 
-LockHunter is a product of its respective owner. This is an unofficial community utility and is not affiliated with, endorsed by, or sponsored by the LockHunter developers. LockHunter binaries are not included.
+Windows is a Microsoft trademark. 7-Zip, 7-Zip ZS, and LockHunter are products of their respective owners. WinContext is an independent community project and is not affiliated with or endorsed by those projects.
