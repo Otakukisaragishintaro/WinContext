@@ -2,7 +2,7 @@
 
 ## v0.1.4 (GUI installer test build)
 
-- Add a lightweight native Windows GUI manager with installed-state detection.
+- Add a lightweight native Windows GUI manager with installed-state detection; it is a native x64 Win32 executable and needs no .NET runtime.
 - Add a file picker for selecting the user's LockHunter64.exe.
 - Add one-click install/update and uninstall actions.
 - Request administrator approval through Windows UAC without requiring the user to open PowerShell.
