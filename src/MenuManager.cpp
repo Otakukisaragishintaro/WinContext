@@ -44,7 +44,8 @@ std::vector<JournalRecord> LoadJournal() {
     std::vector<JournalRecord> records;
     const auto path = GetJournalPath();
     if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return records;
-    const int count = (std::min)(static_cast<int>(GetPrivateProfileIntW(L"Journal", L"Count", 0, path.c_str())), 512);
+    const int rawCount = static_cast<int>(GetPrivateProfileIntW(L"Journal", L"Count", 0, path.c_str()));
+    const int count = (std::max)(0, (std::min)(rawCount, 512));
     for (int i = 0; i < count; ++i) {
         const std::wstring section = L"Entry" + std::to_wstring(i);
         JournalRecord r;
@@ -63,16 +64,23 @@ std::vector<JournalRecord> LoadJournal() {
 }
 
 bool SaveJournal(const std::vector<JournalRecord>& records) {
+    std::vector<JournalRecord> compact = records;
+    while (compact.size() > 512) {
+        const auto restored = std::find_if(compact.begin(), compact.end(),
+            [](const JournalRecord& record) { return record.restored; });
+        if (restored == compact.end()) return false;
+        compact.erase(restored);
+    }
     const auto path = GetJournalPath();
     if (path.empty()) return false;
     const auto directory = path.substr(0, path.find_last_of(L"\\/"));
     if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     const std::wstring temp = path + L".tmp";
     DeleteFileW(temp.c_str());
-    bool ok = WritePrivateProfileStringW(L"Journal", L"Count", std::to_wstring(records.size()).c_str(), temp.c_str()) != FALSE;
-    for (size_t i = 0; i < records.size(); ++i) {
+    bool ok = WritePrivateProfileStringW(L"Journal", L"Count", std::to_wstring(compact.size()).c_str(), temp.c_str()) != FALSE;
+    for (size_t i = 0; i < compact.size(); ++i) {
         const std::wstring section = L"Entry" + std::to_wstring(i);
-        const auto& r = records[i];
+        const auto& r = compact[i];
         ok = (WritePrivateProfileStringW(section.c_str(), L"Hive", r.hive.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Parent", r.parent.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Original", r.original.c_str(), temp.c_str()) != FALSE) && ok;
