@@ -29,7 +29,7 @@ jobs:
 
       - name: Compile native Explorer command
         shell: cmd
-        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /DEF:src\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
+        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp src\Config.cpp /link /DEF:src\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
 
       - name: Compile sparse-package host
         shell: cmd
@@ -37,7 +37,7 @@ jobs:
 
       - name: Compile GUI installer and uninstaller
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
+        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
 
       - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
