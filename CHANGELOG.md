@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.1.4 (GUI installer test build)
+
+- Add a lightweight native Windows GUI manager with installed-state detection.
+- Add a file picker for selecting the user's LockHunter64.exe.
+- Add one-click install/update and uninstall actions.
+- Request administrator approval through Windows UAC without requiring the user to open PowerShell.
+- Bundle the manager and its support scripts in the release ZIP; document that all package files must stay together.
+- Confirm uninstall removes the menu package, test certificate and saved path, but never removes LockHunter itself.
+- Add the manager build to Windows CI and publish the GUI test release after a successful build.
+
+## v0.1.3 (test build)
+
+- Compile the native Explorer command with MSVC's `/utf-8` option so Chinese menu text in UTF-8 source files is converted correctly to UTF-16.
+- Make the uninstaller request administrator permission through UAC instead of immediately failing when launched from a normal PowerShell window.
+- Wait for the elevated uninstall process and report if UAC elevation cannot be started or is declined.
+- Update the Windows CI release workflow to publish v0.1.3.
+
+## v0.1.2 (test build)
+
+- Fix MSIX certificate trust by installing the package's self-signed signer into the machine-level Trusted Root and Trusted People stores.
+- Installer requests administrator permission automatically for certificate installation.
+- Verify the MSIX signature in CI after signing.
+- Keep LockHunter64.exe path configurable per user.
+
+## v0.1.1 (test build)
+
+- Fix MSIX test-certificate trust by importing the signing certificate into the current user's Trusted Root Certification Authorities store.
+- Remove the developer-specific executable path; the installer now prompts for LockHunter64.exe and stores it per-user.
+- Allow users to update the saved path by rerunning the installer.
+- Update uninstall to remove the test certificate and saved configuration.
+- Rebuild and package validation passed in GitHub Actions on Windows CI.
+
 ## v0.1.0 — Windows x64 test build
 
 - Added a native `IExplorerCommand` COM extension for the modern Windows 11 File Explorer menu.
@@ -13,31 +45,5 @@
 ## Notes
 
 - LockHunter binaries are not included.
-- This build expects `D:\\LockHunter v3.4.3.146 LITE\\LockHunter64.exe`.
 - Windows 11 26H2 runtime behavior has not been independently verified.
 - This is a pre-release test build, not a production-signed release.
-
-
-## v0.1.1 (test build)
-
-- Fix MSIX test-certificate trust by importing the signing certificate into the current user's Trusted Root Certification Authorities store.
-- Remove the developer-specific executable path; the installer now prompts for LockHunter64.exe and stores it per-user.
-- Allow users to update the saved path by rerunning the installer.
-- Update uninstall to remove the test certificate and saved configuration.
-- Rebuild and package validation passed in GitHub Actions on Windows CI.
-
-
-## v0.1.2 (test build)
-
-- Fix MSIX certificate trust by installing the package's self-signed signer into the machine-level Trusted Root and Trusted People stores.
-- Installer requests administrator permission automatically for certificate installation.
-- Verify the MSIX signature in CI after signing.
-- Keep LockHunter64.exe path configurable per user.
-
-
-## v0.1.3 (test build)
-
-- Compile the native Explorer command with MSVC's `/utf-8` option so Chinese menu text in UTF-8 source files is converted correctly to UTF-16.
-- Make the uninstaller request administrator permission through UAC instead of immediately failing when launched from a normal PowerShell window.
-- Wait for the elevated uninstall process and report if UAC elevation cannot be started or is declined.
-- Update the Windows CI release workflow to publish v0.1.3.
