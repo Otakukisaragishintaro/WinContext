@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: "Create the v0.1.0 GitHub test release after a successful build"
+        description: "Create the v0.1.1 GitHub test release after a successful build"
         required: false
         type: boolean
         default: false
@@ -54,8 +54,6 @@ jobs:
           Copy-Item "Package/AppxManifest.xml" $stage
           Copy-Item "ContextMenu.dll" $stage
           Copy-Item "LockHunterMenuStub.exe" $stage
-          Copy-Item "ContextMenu.dll" $stage
-          Copy-Item "LockHunterMenuStub.exe" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
           $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
@@ -82,16 +80,16 @@ jobs:
           $instructions = @(
             "LockHunter Win11 Menu - Windows x64 test build",
             "",
-            "1. Confirm LockHunter64.exe exists at:",
-            "   D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe",
-            "2. Extract this entire ZIP to a permanent folder.",
-            "3. Run Install-Release.ps1 from PowerShell.",
+            "1. Extract this entire ZIP to a permanent folder.",
+            "2. Run Install-Release.ps1 from PowerShell.",
+            "3. When prompted, enter or drag in the full path to LockHunter64.exe.",
             "4. Restart File Explorer if the menu does not appear.",
             "5. Test a file, folder, local drive, and removable USB drive.",
+            "6. Run the installer again to change the saved executable path.",
             "",
-            "This is a self-signed test build. The installer adds its test",
-            "certificate to the current user's TrustedPeople store only.",
-            "Uninstall-Release.ps1 removes the package and those certificate entries.",
+            "This is a self-signed test build. The installer adds its signing",
+            "certificate to the current user's Trusted Root store for MSIX validation.",
+            "Uninstall-Release.ps1 removes the package, certificate and saved path.",
             "The LockHunter application itself is not included or modified.",
             "",
             "Windows 11 26H2 runtime behavior has not yet been independently tested.",
@@ -115,19 +113,19 @@ jobs:
         if: (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         uses: ncipollo/release-action@v1
         with:
-          tag: v0.1.0
-          name: LockHunter Win11 Menu v0.1.0 - Windows x64 test build
+          tag: v0.1.1
+          name: LockHunter Win11 Menu v0.1.1 - Windows x64 test build
           artifacts: LockHunterWin11Menu-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: true
           prerelease: true
           makeLatest: false
           body: |
-            Initial Windows x64 test build.
+            Windows x64 test build v0.1.1 with corrected certificate trust and user-selected executable path.
 
             - Implements a native Windows 11 IExplorerCommand context-menu extension.
             - Registers files, folders, and Drive items in the modern Explorer menu.
-            - Uses the LockHunter executable path configured in src/Config.h.
+            - Prompts for the LockHunter executable path and stores it per-user.
             - Includes a self-signed MSIX test package and per-user install/uninstall scripts.
 
             **Important:** This is an experimental test release. Windows 11 26H2 runtime behavior has not been independently verified. Review TEST-INSTRUCTIONS.txt before installation. The LockHunter program itself is not included.
