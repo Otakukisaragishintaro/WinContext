@@ -144,15 +144,15 @@ bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstr
         KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &software);
     if (result == ERROR_SUCCESS)
         result = RegCreateKeyExW(software, L"WinContext", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &app, nullptr);
+            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &app, nullptr);
     if (result == ERROR_SUCCESS)
         result = RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr);
+            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr);
     if (result == ERROR_SUCCESS) {
         const size_t separator = backupPath.find_last_of(L"\\");
         const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
         result = RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr);
+            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &destination, nullptr);
     }
 
     if (result == ERROR_SUCCESS)
@@ -367,7 +367,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         HKEY backup{}, destination{};
         if (RegOpenKeyExW(HKEY_CURRENT_USER, entry.backupKey.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &backup) != ERROR_SUCCESS ||
             RegCreateKeyExW(parent, entry.originalKeyName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-                KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
+                KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
             if (backup) RegCloseKey(backup);
             RegCloseKey(parent);
             error = L"找不到备份快照，或无法创建原始菜单注册项。";
