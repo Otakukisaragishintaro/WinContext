@@ -1,4 +1,4 @@
 LIBRARY ContextMenu
 EXPORTS
-    DllGetClassObject=LH_DllGetClassObject
-    DllCanUnloadNow=LH_DllCanUnloadNow
+    DllGetClassObject=LH_DllGetClassObject PRIVATE
+    DllCanUnloadNow=LH_DllCanUnloadNow PRIVATE
