@@ -1,0 +1,14 @@
+# Build output
+Build/
+PackageStage/
+*.msix
+*.msixbundle
+*.appx
+*.pfx
+*.cer
+*.p12
+*.snupkg
+*.user
+*.suo
+.vs/
+.vscode/
