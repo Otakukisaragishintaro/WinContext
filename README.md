@@ -43,7 +43,7 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 ## Build and install
 
-The local prototype build/install scripts are available under [scripts/](scripts/). See [docs/BUILD.md](docs/BUILD.md) for the developer workflow and validation requirements.
+The developer build scripts are available under [scripts/](scripts/). Once the first CI build succeeds, the Windows x64 test package will be attached to [GitHub Releases](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases). See [docs/BUILD.md](docs/BUILD.md) for installation and validation steps.
 
 The current prototype uses a development certificate and a sparse package. This is suitable only for local development/testing. It is not a signed public release.
 
