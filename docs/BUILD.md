@@ -19,6 +19,7 @@ The current prototype contains:
 
 - `src/ContextMenu.cpp`: an in-process COM class implementing `IExplorerCommand`.
 - `src/Stub.cpp`: a minimal full-trust application host for the sparse package.
+- `src/ContextMenu.def`: explicit COM DLL exports.
 - `Package/AppxManifest.xml`: COM and File Explorer context-menu registrations.
 - `Build-And-Install.ps1`: local compile, package, sign, and per-user install flow.
 
