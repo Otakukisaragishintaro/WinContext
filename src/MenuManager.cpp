@@ -235,6 +235,25 @@ void ScanExtensionKeys(HKEY hive, const wchar_t* hiveName, std::vector<MenuEntry
     RegCloseKey(classes);
 }
 
+void ScanSystemFileAssociationMenus(HKEY hive, const wchar_t* hiveName, std::vector<MenuEntry>& entries) {
+    HKEY root{};
+    if (RegOpenKeyExW(hive, L"Software\\Classes\\SystemFileAssociations", 0,
+        KEY_READ | KEY_WOW64_64KEY, &root) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; i < 2048 && entries.size() < kMaxEntries; ++i) {
+        wchar_t name[256]{};
+        DWORD length = _countof(name);
+        const LONG result = RegEnumKeyExW(root, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) break;
+        if (result != ERROR_SUCCESS) continue;
+        const std::wstring base = L"Software\\Classes\\SystemFileAssociations\\" + std::wstring(name);
+        const std::wstring shell = base + L"\\shell";
+        const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
+        ScanKey(hive, hiveName, shell.c_str(), L"系统文件类型", entries);
+        ScanKey(hive, hiveName, handlers.c_str(), L"系统文件类型 COM 处理器", entries);
+    }
+    RegCloseKey(root);
+}
+
 void AppendDisabled(std::vector<MenuEntry>& entries) {
     for (const auto& r : LoadJournal()) {
         if (r.restored) continue;
@@ -281,6 +300,8 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries) {
     }
     ScanExtensionKeys(HKEY_CURRENT_USER, L"HKCU", entries);
     ScanExtensionKeys(HKEY_LOCAL_MACHINE, L"HKLM", entries);
+    ScanSystemFileAssociationMenus(HKEY_CURRENT_USER, L"HKCU", entries);
+    ScanSystemFileAssociationMenus(HKEY_LOCAL_MACHINE, L"HKLM", entries);
     AppendDisabled(entries);
     return true;
 }
