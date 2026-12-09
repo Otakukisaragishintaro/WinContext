@@ -29,15 +29,15 @@ jobs:
 
       - name: Compile native Explorer command
         shell: cmd
-        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\\ContextMenu.cpp /link /DEF:src\\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
+        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /DEF:src\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
 
       - name: Compile sparse-package host
         shell: cmd
-        run: cl /nologo /DUNICODE /D_UNICODE src\\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
+        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
 
       - name: Compile GUI installer and uninstaller
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\\Manager.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe
+        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe
 
       - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
@@ -47,9 +47,9 @@ jobs:
           if (-not $manifest.Package) { throw "Package root element is missing." }
 
           $pf86 = [Environment]::GetFolderPath("ProgramFilesX86")
-          $sdkRoot = Join-Path $pf86 "Windows Kits\\10\\bin"
-          $makeAppx = Get-ChildItem $sdkRoot -Filter MakeAppx.exe -Recurse | Where-Object { $_.FullName -match '\\\\x64\\\\MakeAppx.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
-          $signTool = Get-ChildItem $sdkRoot -Filter SignTool.exe -Recurse | Where-Object { $_.FullName -match '\\\\x64\\\\SignTool.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+          $sdkRoot = Join-Path $pf86 "Windows Kits\10\bin"
+          $makeAppx = Get-ChildItem $sdkRoot -Filter MakeAppx.exe -Recurse | Where-Object { $_.FullName -match '\\x64\\MakeAppx.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
+          $signTool = Get-ChildItem $sdkRoot -Filter SignTool.exe -Recurse | Where-Object { $_.FullName -match '\\x64\\SignTool.exe$' } | Sort-Object FullName -Descending | Select-Object -First 1
           if (!$makeAppx -or !$signTool) { throw "Windows SDK MakeAppx or SignTool was not found." }
 
           $dist = Join-Path $PWD "dist"
@@ -67,7 +67,7 @@ jobs:
           & $makeAppx.FullName pack /d $stage /p $msix /o
           if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed." }
 
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\\CurrentUser\\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
           $cer = Join-Path $dist "LockHunterWin11Menu.cer"
           $pfx = Join-Path $env:RUNNER_TEMP "LockHunterWin11Menu.pfx"
           $passwordText = [Guid]::NewGuid().ToString("N")
@@ -76,8 +76,8 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
           & $signTool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
           if ($LASTEXITCODE -ne 0) { throw "SignTool failed to sign the MSIX." }
-          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\\LocalMachine\\Root" | Out-Null
-          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\\LocalMachine\\TrustedPeople" | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
           & $signTool.FullName verify /pa /v $msix
           if ($LASTEXITCODE -ne 0) { throw "SignTool could not verify the signed MSIX." }
           Remove-Item -LiteralPath $pfx -Force
