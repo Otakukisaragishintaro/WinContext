@@ -11,9 +11,9 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Generic-platform transition in progress.** The existing prototype proves the packaged IExplorerCommand + sparse MSIX + native GUI installation path. The currently published v0.1.x package still contains the original LockHunter-specific command and configuration. It is not yet the general-purpose multi-tool manager described by the target design.
+**Generic manager implementation in progress.** The implementation branch now contains a profile-driven Explorer submenu, native profile editor, common 7-Zip / 7-Zip ZS / LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. The PR's Windows x64 CI compile and MSIX packaging pass. Real Windows 11 Explorer runtime testing is still required; this is not yet a stable release.
 
-Do not install a future generic build over an existing v0.1.x package until the migration/uninstall behavior is documented. The package identity is intentionally retained during the transition to avoid silently orphaning existing installations.
+The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
 ## Goals
 
@@ -57,8 +57,8 @@ A single project-owned package signing certificate can sign successive builds of
 
 The existing v0.1.4 release is still the LockHunter-specific GUI prototype:
 
-- [Download v0.1.4 Windows x64 prototype](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
-- [View v0.1.4 release notes](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/tag/v0.1.4)
+- [Download v0.1.4 Windows x64 prototype](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
+- [View v0.1.4 release notes](https://github.com/Otakukisaragishintaro/WinContext/releases/tag/v0.1.4)
 
 It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GUI asks for LockHunter64.exe, and its shell command is hard-coded for LockHunter.
 
@@ -68,14 +68,22 @@ It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GU
 - [x] Package the COM extension using a sparse MSIX package.
 - [x] Add UAC-aware installation and uninstallation scripts.
 - [x] Add a native GUI installer prototype.
-- [ ] Replace the LockHunter-only command with a profile-driven command dispatcher.
-- [ ] Define a versioned profile schema for executable, menu title, icon, argument template, and item-type filters.
-- [ ] Support multiple configured tools and multiple selected shell items.
-- [ ] Add GUI profile management (add/edit/enable/disable/remove).
-- [ ] Add safe argument expansion and robust Windows command-line quoting.
-- [ ] Add presets for 7-Zip, 7-Zip ZS, and LockHunter without bundling their binaries.
-- [ ] Add configuration import/export and migration from the LockHunter-only prototype.
-- [ ] Validate registration, COM activation, menu rendering, and invocation on Windows 11 26H2.
+- [x] Replace the LockHunter-only command with a profile-driven command dispatcher.
+- [x] Define a per-user profile format for executable, menu title, icon, argument template, and item-type filters.
+- [x] Support multiple configured tools and explicit single-item / selected-list argument behavior.
+- [x] Add GUI profile management (add/edit/enable/disable/remove).
+- [x] Add safe argument expansion and Windows command-line quoting.
+- [x] Add initial 7-Zip, 7-Zip ZS, and LockHunter presets without bundling their binaries.
+- [x] Add automatic migration from the LockHunter-only prototype.
+- [ ] Add profile import/export.
+- [x] Add initial read-only inventory and reversible quarantine/restore for supported classic registry shell verbs and COM context-menu handlers.
+- [ ] Validate registration, COM activation, menu rendering, registry quarantine, restore, and invocation on Windows 11 26H2.
+
+### System menu manager coverage
+
+The initial system inventory scans common \`Software\\Classes\` locations for classic shell verbs, extension-specific verbs, and \`shellex\\ContextMenuHandlers\` registrations in the 64-bit HKCU/HKLM views. Supported entries can be quarantined by renaming only their context-specific registration key after copying its complete registry subtree to a per-user backup location. The journal supports restoring the original key. This does not unregister the underlying COM class or delete the target application.
+
+Packaged application extensions, all modern Windows 11 menu providers, and arbitrary third-party registration schemes are not guaranteed to appear. Unsupported or unrecognized registration types must remain untouched. Quarantine is reversible removal, not permanent deletion. HKLM changes require launching the manager elevated; HKCU changes normally do not.
 
 ## Safety and compatibility
 
