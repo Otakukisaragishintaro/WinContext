@@ -31,7 +31,7 @@ cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$src" "$src\Conte
 if errorlevel 1 exit /b 1
 cl /nologo /DUNICODE /D_UNICODE "$src\Stub.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\WinContextHost.exe"
 if errorlevel 1 exit /b 1
-cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$src" "$src\Manager.cpp" "$src\Config.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\WinContextManager.exe" ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
+cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /I"$src" "$src\Manager.cpp" "$src\Config.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\WinContextManager.exe" ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib advapi32.lib uuid.lib
 "@
 $compileFile = Join-Path $out "compile.cmd"
 Set-Content -LiteralPath $compileFile -Value $compile -Encoding ASCII
