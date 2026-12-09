@@ -111,7 +111,8 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         return true;
     }
 
-    const int count = std::clamp(GetPrivateProfileIntW(L"Profiles", L"Count", 0, path.c_str()), 0, static_cast<int>(kMaxProfiles));
+    const int rawCount = static_cast<int>(GetPrivateProfileIntW(L"Profiles", L"Count", 0, path.c_str()));
+    const int count = (std::max)(0, (std::min)(rawCount, static_cast<int>(kMaxProfiles)));
     for (int i = 0; i < count; ++i) {
         const std::wstring section = L"Profile" + std::to_wstring(i);
         ToolProfile p;
