@@ -8,6 +8,7 @@
 - Added a sparse MSIX package with per-user install and uninstall scripts.
 - Added package logos, Windows x64 CI compilation, signed packaging, and an SHA-256 checksum.
 - The release is experimental and requires testing on the target Windows 11 system.
+- Corrected the sparse-package application declaration to satisfy MakeAppx manifest validation.
 
 ## Notes
 
