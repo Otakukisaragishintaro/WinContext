@@ -43,6 +43,8 @@ $logoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\StoreLog
 [IO.File]::WriteAllBytes((Join-Path $stage "Assets\StoreLogo.png"), [Convert]::FromBase64String($logoBase64.Trim()))
 $smallLogoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\Square44.png.base64")
 [IO.File]::WriteAllBytes((Join-Path $stage "Assets\Square44.png"), [Convert]::FromBase64String($smallLogoBase64.Trim()))
+$smallLogoBase64 = Get-Content -Raw -LiteralPath (Join-Path $package "Assets\Square44.png.base64")
+[IO.File]::WriteAllBytes((Join-Path $stage "Assets\Square44.png"), [Convert]::FromBase64String($smallLogoBase64.Trim()))
 & $makeAppx.FullName pack /d $stage /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw "MSIX packaging failed." }
 
