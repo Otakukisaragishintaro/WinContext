@@ -1,12 +1,16 @@
 # Changelog
 
-## Unreleased
+## v0.1.0 — Windows x64 test build
 
-- Initial public project scaffold.
-- Added project overview, English and Chinese documentation, and MIT license.
-- Added experimental IExplorerCommand COM handler source.
-- Added sparse MSIX manifest registrations for files, directories, and drives.
-- Added local build/install and uninstall scripts.
-- Added Windows x64 source-validation workflow.
+- Added a native `IExplorerCommand` COM extension for the modern Windows 11 File Explorer menu.
+- Registered file, directory, and Drive shell item types.
+- Added a sparse MSIX package, per-user test certificate handling, and install/uninstall scripts.
+- Added Windows x64 CI packaging and a SHA-256 checksum.
+- The release is experimental and requires testing on the target Windows 11 system.
 
-No stable release has been published. Windows integration and runtime behavior remain unverified.
+## Notes
+
+- LockHunter binaries are not included.
+- The test build expects `D:\\LockHunter v3.4.3.146 LITE\\LockHunter64.exe`.
+- Windows 11 26H2 runtime behavior has not been independently verified.
+- This is not a stable or production-signed release.
