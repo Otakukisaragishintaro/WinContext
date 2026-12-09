@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <cwctype>
 #include "Config.h"
 #include "MenuManager.h"
 
@@ -219,6 +220,63 @@ std::wstring EnvPath(const wchar_t* variable, const wchar_t* suffix) {
     DWORD n = GetEnvironmentVariableW(variable, root, _countof(root));
     if (!n || n >= _countof(root)) return {};
     return std::wstring(root) + suffix;
+}
+
+bool ContainsInsensitive(std::wstring value, const std::wstring& needle) {
+    std::transform(value.begin(), value.end(), value.begin(), towlower);
+    std::wstring target = needle;
+    std::transform(target.begin(), target.end(), target.begin(), towlower);
+    return value.find(target) != std::wstring::npos;
+}
+
+std::wstring ReadRegistryString(HKEY hive, const std::wstring& keyPath, const wchar_t* valueName, REGSAM view) {
+    HKEY key{};
+    if (RegOpenKeyExW(hive, keyPath.c_str(), 0, KEY_READ | view, &key) != ERROR_SUCCESS) return {};
+    wchar_t buffer[4096]{};
+    DWORD bytes = sizeof(buffer);
+    DWORD type = 0;
+    const LONG result = RegQueryValueExW(key, valueName, nullptr, &type, reinterpret_cast<BYTE*>(buffer), &bytes);
+    RegCloseKey(key);
+    if (result != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) return {};
+    if (type == REG_EXPAND_SZ) {
+        wchar_t expanded[4096]{};
+        if (ExpandEnvironmentStringsW(buffer, expanded, _countof(expanded)) > 0) return expanded;
+    }
+    return buffer;
+}
+
+std::vector<std::wstring> FindUninstallLocations(bool zstandardEdition) {
+    std::vector<std::wstring> paths;
+    const wchar_t* uninstallRoot = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+    const REGSAM views[] = { KEY_WOW64_64KEY, KEY_WOW64_32KEY };
+    const HKEY hives[] = { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER };
+    for (HKEY hive : hives) {
+        for (REGSAM view : views) {
+            HKEY root{};
+            if (RegOpenKeyExW(hive, uninstallRoot, 0, KEY_READ | view, &root) != ERROR_SUCCESS) continue;
+            for (DWORD i = 0; i < 4096; ++i) {
+                wchar_t subkey[512]{};
+                DWORD length = _countof(subkey);
+                const LONG result = RegEnumKeyExW(root, i, subkey, &length, nullptr, nullptr, nullptr, nullptr);
+                if (result == ERROR_NO_MORE_ITEMS) break;
+                if (result != ERROR_SUCCESS) continue;
+                const std::wstring full = std::wstring(uninstallRoot) + L"\\" + subkey;
+                const std::wstring display = ReadRegistryString(hive, full, L"DisplayName", view);
+                if (zstandardEdition) {
+                    if (!ContainsInsensitive(display, L"7-zip zs")) continue;
+                } else {
+                    if (!ContainsInsensitive(display, L"7-zip") || ContainsInsensitive(display, L"7-zip zs")) continue;
+                }
+                std::wstring install = ReadRegistryString(hive, full, L"InstallLocation", view);
+                if (install.empty()) continue;
+                while (!install.empty() && (install.back() == L'\\' || install.back() == L'/')) install.pop_back();
+                const std::wstring executable = install + L"\\7zFM.exe";
+                if (PathFileExistsW(executable.c_str())) paths.push_back(executable);
+            }
+            RegCloseKey(root);
+        }
+    }
+    return paths;
 }
 
 bool AddPreset(const std::wstring& id, const std::wstring& name, const std::wstring& exe, DWORD types) {
