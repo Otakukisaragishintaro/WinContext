@@ -72,6 +72,9 @@ jobs:
           Export-PfxCertificate -Cert $cert -FilePath $pfx -Password $password | Out-Null
           & $signTool.FullName sign /fd SHA256 /f $pfx /p $passwordText $msix
           if ($LASTEXITCODE -ne 0) { throw "SignTool failed to sign the MSIX." }
+          # Trust the ephemeral self-signed signer on the CI worker before chain verification.
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\Root" | Out-Null
+          Import-Certificate -FilePath $cer -CertStoreLocation "Cert:\LocalMachine\TrustedPeople" | Out-Null
           & $signTool.FullName verify /pa /v $msix
           if ($LASTEXITCODE -ne 0) { throw "SignTool could not verify the signed MSIX." }
           Remove-Item -LiteralPath $pfx -Force
