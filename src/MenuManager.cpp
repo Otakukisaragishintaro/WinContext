@@ -106,7 +106,9 @@ bool IsAllowedParent(const std::wstring& parent) {
 bool IsProtectedVerb(const std::wstring& name) {
     static const wchar_t* protectedNames[] = {
         L"open", L"opennew", L"explore", L"find", L"print", L"runas",
-        L"edit", L"properties", L"preview", L"play", L"openas", L"paste"
+        L"edit", L"properties", L"preview", L"play", L"openas", L"openwith", L"paste",
+        L"copy", L"cut", L"delete", L"rename", L"share", L"sendto", L"new", L"restore",
+        L"pin", L"unpin"
     };
     for (const auto* value : protectedNames)
         if (_wcsicmp(name.c_str(), value) == 0) return true;
