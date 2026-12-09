@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Generic manager implementation in progress.** The implementation branch now contains a profile-driven Explorer submenu, native profile editor, common 7-Zip / 7-Zip ZS / LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. The PR's Windows x64 CI compile and MSIX packaging pass. Real Windows 11 Explorer runtime testing is still required; this is not yet a stable release.
+**Generic manager implementation in progress.** The implementation branch now contains a profile-driven Explorer submenu, native profile editor, common 7-Zip / 7-Zip ZS / LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. The PR's Windows x64 CI compile, native regression tests, and MSIX packaging pass. Real Windows 11 Explorer runtime testing is still required; this is not yet a stable release.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
