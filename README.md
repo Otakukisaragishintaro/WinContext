@@ -43,7 +43,7 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 ## Build and install
 
-Download the [v0.1.0 Windows x64 test package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip). Extract the ZIP, confirm the LockHunter path below, then run `Install-Release.ps1` from PowerShell. See [docs/BUILD.md](docs/BUILD.md) for installation, uninstall, and validation steps.
+Download the [v0.1.1 Windows x64 test package](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.0/LockHunterWin11Menu-Windows-x64.zip). Extract the ZIP and run `Install-Release.ps1` from PowerShell; the installer prompts for the full path to your `LockHunter64.exe` and saves it per-user. See [docs/BUILD.md](docs/BUILD.md) for installation, uninstall, and validation steps.
 
 The test build uses a per-build self-signed certificate and a self-contained MSIX package. It is intended for local testing only, not production deployment.
 
@@ -57,17 +57,13 @@ The test build uses a per-build self-signed certificate and a self-contained MSI
 
 ## Configuration
 
-The first prototype targets the developer's portable executable path:
-
-    D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe
-
-Edit `src/Config.h` to point to your own LockHunter64.exe before building.
+The installer prompts for your own `LockHunter64.exe` location. The path is stored in `%LOCALAPPDATA%\LockHunterWin11Menu\config.ini`. Run `Install-Release.ps1` again to change it; no rebuild is needed.
 
 ## Roadmap
 
 - [x] Create repository and document project scope
 - [x] Define the Windows 11 native context-menu architecture
-- [x] Add a configurable LockHunter executable path in `src/Config.h`
+- [x] Read a per-user LockHunter executable path selected during installation
 - [x] Add initial manifest registrations for files, folders, and drives
 - [x] Validate manifest schema and package generation with MakeAppx on Windows CI
 - [ ] Validate package registration and COM activation on Windows 11 26H2
