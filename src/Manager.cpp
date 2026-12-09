@@ -178,10 +178,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_status = make(0, L"STATIC", L"状态：正在检测……", SS_LEFT, 24, 92, 500, 24, IDC_STATUS);
         make(0, L"STATIC", L"LockHunter 程序路径：", SS_LEFT, 24, 132, 500, 22, 0);
         g_path = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 24, 158, 400, 28, IDC_PATH);
-        g_path = g_path;
         g_install = make(0, L"BUTTON", L"安装 / 更新", BS_DEFPUSHBUTTON | WS_TABSTOP, 24, 210, 140, 36, IDC_INSTALL);
         g_uninstall = make(0, L"BUTTON", L"卸载", BS_PUSHBUTTON | WS_TABSTOP, 174, 210, 100, 36, IDC_UNINSTALL);
-        g_uninstall = g_uninstall;
         make(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 434, 158, 90, 28, IDC_BROWSE);
         make(0, L"STATIC", L"提示：管理器需与 ZIP 中的安装文件放在同一文件夹。", SS_LEFT, 24, 266, 510, 22, 0);
         RefreshStatus();
