@@ -54,7 +54,7 @@ jobs:
           & $makeAppx.FullName pack /d $stage /p $msix /o
           if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed." }
 
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
           $cer = Join-Path $dist "LockHunterWin11Menu.cer"
           $pfx = Join-Path $env:RUNNER_TEMP "LockHunterWin11Menu.pfx"
           $passwordText = [Guid]::NewGuid().ToString("N")
