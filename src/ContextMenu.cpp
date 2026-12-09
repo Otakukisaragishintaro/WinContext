@@ -9,7 +9,17 @@
 #include "Config.h"
 
 static std::atomic<long> g_objects{0};
-static const wchar_t* kLockHunter = LOCKHUNTER_EXE_PATH;
+static std::wstring GetLockHunterPath() {
+    wchar_t localAppData[MAX_PATH]{};
+    const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return {};
+    const std::wstring configPath = std::wstring(localAppData) +
+        L"\LockHunterWin11Menu\config.ini";
+    wchar_t executable[MAX_PATH]{};
+    GetPrivateProfileStringW(L"LockHunter", L"ExePath", L"", executable,
+        MAX_PATH, configPath.c_str());
+    return executable;
+}
 
 static const CLSID CLSID_LockHunterCommand =
 { 0x6b05a1d2, 0x9d4c, 0x4c1e, { 0xa1, 0x62, 0x7b, 0x5e, 0x39, 0x81, 0x20, 0x43 } };
@@ -74,8 +84,8 @@ public:
 
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
         if (!icon) return E_POINTER;
-        const std::wstring value = std::wstring(kLockHunter) + L",0";
-        return SHStrDupW(value.c_str(), icon);
+        if (icon) *icon = nullptr;
+        return E_NOTIMPL;
     }
 
     HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*, LPWSTR* tooltip) override {
@@ -108,9 +118,10 @@ public:
         HRESULT hr = selection->GetCount(&count);
         if (FAILED(hr) || count == 0) return E_INVALIDARG;
 
-        if (GetFileAttributesW(kLockHunter) == INVALID_FILE_ATTRIBUTES) {
+        const std::wstring lockHunterPath = GetLockHunterPath();
+        if (lockHunterPath.empty() || GetFileAttributesW(lockHunterPath.c_str()) == INVALID_FILE_ATTRIBUTES) {
             MessageBoxW(nullptr,
-                L"找不到 LockHunter64.exe。请检查安装路径或重新配置程序路径。",
+                L"找不到 LockHunter64.exe。请重新运行 Install-Release.ps1 并选择正确的程序路径。",
                 L"LockHunter Win11 Menu", MB_OK | MB_ICONERROR);
             return HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND);
         }
@@ -140,7 +151,7 @@ public:
                 executeInfo.cbSize = sizeof(executeInfo);
                 executeInfo.fMask = SEE_MASK_FLAG_NO_UI;
                 executeInfo.lpVerb = L"open";
-                executeInfo.lpFile = kLockHunter;
+                executeInfo.lpFile = lockHunterPath.c_str();
                 executeInfo.lpParameters = parameters.c_str();
                 executeInfo.nShow = SW_SHOWNORMAL;
 
