@@ -133,37 +133,39 @@ std::wstring MakeBackupKey(const std::wstring& disabledName) {
 }
 
 bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstring& keyName,
-    const std::wstring& backupPath) {
-    HKEY source{}, destination{};
-    if (RegOpenKeyExW(hive, (parent + L"\\" + keyName).c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &source) != ERROR_SUCCESS)
-        return false;
-    HKEY software{}, app{}, backupRoot{};
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &software) != ERROR_SUCCESS ||
-        RegCreateKeyExW(software, L"WinContext", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &app, nullptr) != ERROR_SUCCESS ||
-        RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr) != ERROR_SUCCESS) {
-        if (backupRoot) RegCloseKey(backupRoot);
-        if (app) RegCloseKey(app);
-        if (software) RegCloseKey(software);
-        RegCloseKey(source);
-        return false;
+    const std::wstring& backupPath, DWORD* errorCode) {
+    if (errorCode) *errorCode = ERROR_SUCCESS;
+    HKEY source{}, software{}, app{}, backupRoot{}, destination{};
+    LONG result = RegOpenKeyExW(hive, (parent + L"\\" + keyName).c_str(), 0,
+        KEY_READ | KEY_WOW64_64KEY, &source);
+    if (result != ERROR_SUCCESS) { if (errorCode) *errorCode = result; return false; }
+
+    result = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0,
+        KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &software);
+    if (result == ERROR_SUCCESS)
+        result = RegCreateKeyExW(software, L"WinContext", 0, nullptr, REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &app, nullptr);
+    if (result == ERROR_SUCCESS)
+        result = RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr, REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr);
+    if (result == ERROR_SUCCESS) {
+        const size_t separator = backupPath.find_last_of(L"\\");
+        const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
+        result = RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr);
     }
-    RegCloseKey(app);
-    RegCloseKey(software);
-    const size_t separator = backupPath.find_last_of(L"\\");
-    const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
-    if (RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
-        RegCloseKey(backupRoot);
-        RegCloseKey(source);
-        return false;
-    }
-    RegCloseKey(backupRoot);
-    const LONG result = RegCopyTreeW(source, nullptr, destination);
-    RegCloseKey(destination);
+
+    if (result == ERROR_SUCCESS)
+        result = RegCopyTreeW(source, nullptr, destination);
+
+    if (destination) RegCloseKey(destination);
+    if (backupRoot) RegCloseKey(backupRoot);
+    if (app) RegCloseKey(app);
+    if (software) RegCloseKey(software);
     RegCloseKey(source);
+
     if (result != ERROR_SUCCESS) {
+        if (errorCode) *errorCode = result;
         RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
         return false;
     }
@@ -413,9 +415,11 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         return false;
     }
     const std::wstring backupPath = MakeBackupKey(disabledName);
-    if (!CreateRegistryBackup(hive, entry.parentPath, entry.keyName, backupPath)) {
+    DWORD backupError = ERROR_SUCCESS;
+    if (!CreateRegistryBackup(hive, entry.parentPath, entry.keyName, backupPath, &backupError)) {
         RegCloseKey(parent);
-        error = L"无法创建注册表备份快照，操作已取消. [BACKUP_CREATE_FAILED]";
+        error = L"无法创建注册表备份快照，操作已取消. [BACKUP_CREATE_FAILED code=" +
+            std::to_wstring(backupError) + L"]";
         return false;
     }
 
