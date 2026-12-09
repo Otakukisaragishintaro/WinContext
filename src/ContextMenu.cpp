@@ -125,9 +125,17 @@ public:
             if (FAILED(selection->GetItemAt(i, &item)) || !item) continue;
             PWSTR path = nullptr;
             const HRESULT hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
+            SFGAOF attributes = 0;
+            item->GetAttributes(SFGAO_FOLDER, &attributes);
             item->Release();
             if (SUCCEEDED(hr) && path) {
-                const bool supported = IsProfilePathSupported(profile, path);
+                // Use shell-provided attributes during menu construction; do not
+                // probe the filesystem or a network share in Explorer's callback.
+                const bool isDrive = PathIsRootW(path) != FALSE;
+                const bool isFolder = (attributes & SFGAO_FOLDER) != 0;
+                const bool supported = isDrive ? ((profile.itemTypes & ProfileDrives) != 0)
+                    : (isFolder ? ((profile.itemTypes & ProfileDirectories) != 0)
+                                : ((profile.itemTypes & ProfileFiles) != 0));
                 CoTaskMemFree(path);
                 if (supported) { *state = ECS_ENABLED; break; }
             }
