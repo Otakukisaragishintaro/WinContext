@@ -512,7 +512,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         LoadProfiles(g_items);
         RefreshList();
         if (g_selected >= 0) ShowSelected();
-        Status(L"配置自动保存。系统菜单扫描目前为只读，不会修改第三方注册表。");
+        Status(L"编辑配置后点击“保存修改”。系统菜单管理支持安全隔离与恢复。");
         return 0;
     }
     case WM_COMMAND:
