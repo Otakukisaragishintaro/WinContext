@@ -116,6 +116,7 @@ public:
         }
 
         bool launched = false;
+        DWORD launchError = ERROR_FILE_NOT_FOUND;
         for (DWORD index = 0; index < count; ++index) {
             IShellItem* item = nullptr;
             if (FAILED(selection->GetItemAt(index, &item)) || !item)
@@ -126,7 +127,14 @@ public:
             item->Release();
 
             if (SUCCEEDED(pathResult) && path) {
-                const std::wstring parameters = QuoteArgument(path);
+                std::wstring targetPath(path);
+                // LockHunter documents drive targets as "K:". Explorer may
+                // return a drive root with a trailing slash ("K:\\").
+                if (PathIsRootW(targetPath.c_str()) &&
+                    targetPath.size() == 3 && targetPath[1] == L':') {
+                    targetPath.resize(2);
+                }
+                const std::wstring parameters = QuoteArgument(targetPath);
 
                 SHELLEXECUTEINFOW executeInfo{};
                 executeInfo.cbSize = sizeof(executeInfo);
@@ -136,14 +144,17 @@ public:
                 executeInfo.lpParameters = parameters.c_str();
                 executeInfo.nShow = SW_SHOWNORMAL;
 
-                if (ShellExecuteExW(&executeInfo))
+                if (ShellExecuteExW(&executeInfo)) {
                     launched = true;
+                } else {
+                    launchError = GetLastError();
+                }
 
                 CoTaskMemFree(path);
             }
         }
 
-        return launched ? S_OK : HRESULT_FROM_WIN32(GetLastError());
+        return launched ? S_OK : HRESULT_FROM_WIN32(launchError);
     }
 
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
