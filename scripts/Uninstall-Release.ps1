@@ -11,16 +11,15 @@ if ($package) {
     Write-Host "LockHunter Win11 Menu package is not installed."
 }
 
-$certFile = Join-Path $PSScriptRoot "LockHunterWin11Menu.cer"
-if (Test-Path -LiteralPath $certFile) {
-    $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certFile)
-    foreach ($store in @("Root", "TrustedPeople")) {
-        $path = "Cert:\CurrentUser\$store\$($cert.Thumbprint)"
-        if (Test-Path -LiteralPath $path) {
-            Remove-Item -LiteralPath $path -Force
-        }
+$certificate = Join-Path $PSScriptRoot "LockHunterWin11Menu.cer"
+if (Test-Path -LiteralPath $certificate -PathType Leaf) {
+    $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificate)
+    $storePath = "Cert:\CurrentUser\TrustedPeople\$($cert.Thumbprint)"
+    if (Test-Path -LiteralPath $storePath) {
+        Remove-Item -LiteralPath $storePath -Force
+        Write-Host "This release's test certificate was removed from the current user's Trusted People store."
     }
-    Write-Host "The release test certificate was removed from the current user's trust stores."
 }
 
-Write-Host "Your LockHunter portable folder was not changed."
+Write-Host "The LockHunter portable folder and executable were not removed."
+Write-Host "Restart File Explorer if the menu remains visible."
