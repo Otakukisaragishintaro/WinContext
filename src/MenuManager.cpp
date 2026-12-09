@@ -298,7 +298,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     }
     HKEY hive = GetHive(entry.hive);
     HKEY parent{};
-    if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
+    if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | DELETE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
         error = L"没有权限修改该注册表位置。HKLM 项目需要以管理员身份重新打开 WinContext。";
         return false;
     }
