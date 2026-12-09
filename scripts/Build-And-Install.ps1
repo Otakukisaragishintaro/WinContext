@@ -27,7 +27,7 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $compile = @"
 call "$vcvars" >nul
 if errorlevel 1 exit /b 1
-cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /I"$src" "$src\ContextMenu.cpp" /link /OUT:"$out\ContextMenu.dll" ole32.lib shell32.lib shlwapi.lib uuid.lib "$src\ContextMenu.def"
+cl /nologo /LD /std:c++17 /EHsc /DUNICODE /D_UNICODE /I"$src" "$src\ContextMenu.cpp" /link /OUT:"$out\ContextMenu.dll" ole32.lib shell32.lib shlwapi.lib uuid.lib /DEF:"$src\ContextMenu.def"
 if errorlevel 1 exit /b 1
 cl /nologo /DUNICODE /D_UNICODE "$src\Stub.cpp" /link /SUBSYSTEM:WINDOWS /OUT:"$out\LockHunterMenuStub.exe"
 "@
