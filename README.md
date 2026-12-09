@@ -43,7 +43,7 @@ The menu should appear in the modern Windows 11 context menu, not only under **S
 
 ## Build and install
 
-The build/install scripts are being finalized. See [docs/BUILD.md](docs/BUILD.md) for the current developer workflow and limitations.
+The local prototype build/install scripts are available under [scripts/](scripts/). See [docs/BUILD.md](docs/BUILD.md) for the developer workflow and validation requirements.
 
 The current prototype uses a development certificate and a sparse package. This is suitable only for local development/testing. It is not a signed public release.
 
@@ -67,8 +67,9 @@ A configurable executable-path setting is planned before the first stable releas
 
 - [x] Create repository and document project scope
 - [x] Define the Windows 11 native context-menu architecture
-- [ ] Finish configurable LockHunter executable path
-- [ ] Validate manifest schema and package registration
+- [x] Add a configurable LockHunter executable path in `src/Config.h`
+- [x] Add initial manifest registrations for files, folders, and drives
+- [ ] Validate manifest schema and package registration on Windows
 - [ ] Build x64 COM DLL and sparse MSIX on Windows
 - [ ] Test file, folder, fixed-drive, and removable-drive selections
 - [ ] Add robust install/uninstall and upgrade handling
