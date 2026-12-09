@@ -13,6 +13,33 @@ static std::atomic<long> g_objects{0};
 static const CLSID CLSID_WinContextCommand =
 { 0x6b05a1d2, 0x9d4c, 0x4c1e, { 0xa1, 0x62, 0x7b, 0x5e, 0x39, 0x81, 0x20, 0x43 } };
 
+static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfile& profile) {
+    if (!selection) return false;
+    DWORD count = 0;
+    if (FAILED(selection->GetCount(&count)) || count == 0) return false;
+    for (DWORD i = 0; i < count; ++i) {
+        IShellItem* item = nullptr;
+        if (FAILED(selection->GetItemAt(i, &item)) || !item) return false;
+        PWSTR path = nullptr;
+        const HRESULT pathResult = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
+        SFGAOF attributes = 0;
+        const HRESULT attributeResult = item->GetAttributes(SFGAO_FOLDER, &attributes);
+        item->Release();
+        if (FAILED(pathResult) || !path || FAILED(attributeResult)) {
+            if (path) CoTaskMemFree(path);
+            return false;
+        }
+        const bool isDrive = PathIsRootW(path) != FALSE;
+        const bool isFolder = (attributes & SFGAO_FOLDER) != 0;
+        CoTaskMemFree(path);
+        const bool supported = isDrive ? ((profile.itemTypes & ProfileDrives) != 0)
+            : (isFolder ? ((profile.itemTypes & ProfileDirectories) != 0)
+                        : ((profile.itemTypes & ProfileFiles) != 0));
+        if (!supported) return false;
+    }
+    return true;
+}
+
 class WinContextCommand;
 
 class ProfileEnumerator final : public IEnumExplorerCommand {
@@ -111,35 +138,19 @@ public:
             if (LoadProfiles(profiles)) {
                 for (const auto& p : profiles) {
                     if (!p.enabled || GetFileAttributesW(p.executable.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
-                    *state = ECS_ENABLED;
-                    break;
+                    if (SelectionMatchesProfile(selection, p)) {
+                        *state = ECS_ENABLED;
+                        break;
+                    }
                 }
             }
             return S_OK;
         }
 
-        if (!profile.enabled || GetFileAttributesW(profile.executable.c_str()) == INVALID_FILE_ATTRIBUTES)
-            return S_OK;
-        for (DWORD i = 0; i < count; ++i) {
-            IShellItem* item = nullptr;
-            if (FAILED(selection->GetItemAt(i, &item)) || !item) continue;
-            PWSTR path = nullptr;
-            const HRESULT hr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
-            SFGAOF attributes = 0;
-            item->GetAttributes(SFGAO_FOLDER, &attributes);
-            item->Release();
-            if (SUCCEEDED(hr) && path) {
-                // Use shell-provided attributes during menu construction; do not
-                // probe the filesystem or a network share in Explorer's callback.
-                const bool isDrive = PathIsRootW(path) != FALSE;
-                const bool isFolder = (attributes & SFGAO_FOLDER) != 0;
-                const bool supported = isDrive ? ((profile.itemTypes & ProfileDrives) != 0)
-                    : (isFolder ? ((profile.itemTypes & ProfileDirectories) != 0)
-                                : ((profile.itemTypes & ProfileFiles) != 0));
-                CoTaskMemFree(path);
-                if (supported) { *state = ECS_ENABLED; break; }
-            }
-        }
+        if (profile.enabled &&
+            GetFileAttributesW(profile.executable.c_str()) != INVALID_FILE_ATTRIBUTES &&
+            SelectionMatchesProfile(selection, profile))
+            *state = ECS_ENABLED;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray* selection, IBindCtx*) override {
@@ -156,10 +167,12 @@ public:
             PWSTR path = nullptr;
             const HRESULT pathHr = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
             item->Release();
-            if (SUCCEEDED(pathHr) && path) {
-                paths.emplace_back(path);
-                CoTaskMemFree(path);
+            if (FAILED(pathHr) || !path) {
+                if (path) CoTaskMemFree(path);
+                return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
             }
+            paths.emplace_back(path);
+            CoTaskMemFree(path);
         }
         if (paths.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
         DWORD error = ERROR_SUCCESS;
