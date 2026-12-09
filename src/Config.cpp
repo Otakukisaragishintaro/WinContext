@@ -1,0 +1,214 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <shellapi.h>
+#include <shlwapi.h>
+#include <algorithm>
+#include <vector>
+#include "Config.h"
+
+namespace {
+constexpr wchar_t kAppDirectory[] = L"\\WinContext";
+constexpr wchar_t kProfileFile[] = L"\\profiles.ini";
+constexpr wchar_t kLegacyDirectory[] = L"\\LockHunterWin11Menu\\config.ini";
+constexpr size_t kMaxProfiles = 64;
+
+std::wstring GetLocalAppData() {
+    wchar_t value[32768]{};
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", value, static_cast<DWORD>(_countof(value)));
+    return n && n < _countof(value) ? std::wstring(value, n) : std::wstring{};
+}
+
+std::wstring ReadString(const wchar_t* section, const wchar_t* key, const wchar_t* fallback, const std::wstring& path) {
+    std::vector<wchar_t> buffer(32768);
+    GetPrivateProfileStringW(section, key, fallback, buffer.data(), static_cast<DWORD>(buffer.size()), path.c_str());
+    return buffer.data();
+}
+
+bool ReadBool(const wchar_t* section, const wchar_t* key, bool fallback, const std::wstring& path) {
+    return GetPrivateProfileIntW(section, key, fallback ? 1 : 0, path.c_str()) != 0;
+}
+
+std::wstring ReplaceToken(const std::wstring& input, const std::wstring& token, const std::wstring& value) {
+    std::wstring result = input;
+    size_t position = 0;
+    while ((position = result.find(token, position)) != std::wstring::npos) {
+        result.replace(position, token.size(), value);
+        position += value.size();
+    }
+    return result;
+}
+
+std::wstring BuildParameters(const ToolProfile& profile, const std::vector<std::wstring>& paths) {
+    std::wstring result = profile.arguments;
+    if (paths.empty()) return result;
+    std::wstring all;
+    for (const auto& path : paths) {
+        if (!all.empty()) all += L" ";
+        all += QuoteWindowsArgument(path);
+    }
+    const auto& first = paths.front();
+    const size_t slash = first.find_last_of(L"\\/");
+    const std::wstring directory = slash == std::wstring::npos ? L"" : first.substr(0, slash);
+    const std::wstring filename = slash == std::wstring::npos ? first : first.substr(slash + 1);
+    const size_t dot = filename.find_last_of(L'.');
+    const std::wstring extension = dot == std::wstring::npos ? L"" : filename.substr(dot);
+    result = ReplaceToken(result, L"{selected_list}", all);
+    result = ReplaceToken(result, L"{selected}", QuoteWindowsArgument(first));
+    result = ReplaceToken(result, L"{directory}", QuoteWindowsArgument(directory));
+    result = ReplaceToken(result, L"{filename}", QuoteWindowsArgument(filename));
+    result = ReplaceToken(result, L"{extension}", QuoteWindowsArgument(extension));
+    return result;
+}
+}
+
+std::wstring GetProfileStorePath() {
+    const auto base = GetLocalAppData();
+    return base.empty() ? std::wstring{} : base + kAppDirectory + kProfileFile;
+}
+
+std::wstring QuoteWindowsArgument(const std::wstring& value) {
+    std::wstring result = L"\"";
+    size_t backslashes = 0;
+    for (wchar_t ch : value) {
+        if (ch == L'\\') { ++backslashes; continue; }
+        if (ch == L'"') {
+            result.append(backslashes * 2 + 1, L'\\');
+            result += L'"';
+            backslashes = 0;
+            continue;
+        }
+        result.append(backslashes, L'\\');
+        backslashes = 0;
+        result += ch;
+    }
+    result.append(backslashes * 2, L'\\');
+    result += L'"';
+    return result;
+}
+
+bool LoadProfiles(std::vector<ToolProfile>& profiles) {
+    profiles.clear();
+    const auto path = GetProfileStorePath();
+    if (path.empty()) return false;
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        const auto base = GetLocalAppData();
+        if (!base.empty()) {
+            const auto legacy = base + kLegacyDirectory;
+            wchar_t oldExe[32768]{};
+            GetPrivateProfileStringW(L"LockHunter", L"ExePath", L"", oldExe,
+                static_cast<DWORD>(_countof(oldExe)), legacy.c_str());
+            if (oldExe[0]) {
+                ToolProfile old;
+                old.id = L"lockhunter-migrated";
+                old.name = L"使用 LockHunter 检查占用";
+                old.executable = oldExe;
+                old.arguments = L"{selected}";
+                old.itemTypes = ProfileFiles | ProfileDirectories | ProfileDrives;
+                profiles.push_back(std::move(old));
+                return SaveProfiles(profiles);
+            }
+        }
+        return true;
+    }
+
+    const int count = std::clamp(GetPrivateProfileIntW(L"Profiles", L"Count", 0, path.c_str()), 0, static_cast<int>(kMaxProfiles));
+    for (int i = 0; i < count; ++i) {
+        const std::wstring section = L"Profile" + std::to_wstring(i);
+        ToolProfile p;
+        p.id = ReadString(section.c_str(), L"Id", L"", path);
+        p.name = ReadString(section.c_str(), L"Name", L"", path);
+        p.executable = ReadString(section.c_str(), L"Executable", L"", path);
+        p.icon = ReadString(section.c_str(), L"Icon", L"", path);
+        p.arguments = ReadString(section.c_str(), L"Arguments", L"{selected}", path);
+        p.itemTypes = static_cast<DWORD>(GetPrivateProfileIntW(section.c_str(), L"ItemTypes", ProfileFiles | ProfileDirectories, path.c_str()));
+        p.enabled = ReadBool(section.c_str(), L"Enabled", true, path);
+        p.passSelectionAsList = ReadBool(section.c_str(), L"PassSelectionAsList", false, path);
+        if (!p.id.empty() && !p.name.empty() && !p.executable.empty())
+            profiles.push_back(std::move(p));
+    }
+    return true;
+}
+
+bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
+    if (profiles.size() > kMaxProfiles) return false;
+    const auto path = GetProfileStorePath();
+    if (path.empty()) return false;
+    const auto directory = path.substr(0, path.find_last_of(L"\\/"));
+    if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+
+    const std::wstring temp = path + L".tmp";
+    DeleteFileW(temp.c_str());
+    WritePrivateProfileStringW(L"Profiles", L"Count", std::to_wstring(profiles.size()).c_str(), temp.c_str());
+    for (size_t i = 0; i < profiles.size(); ++i) {
+        const std::wstring section = L"Profile" + std::to_wstring(i);
+        const auto& p = profiles[i];
+        WritePrivateProfileStringW(section.c_str(), L"Id", p.id.c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Name", p.name.c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Executable", p.executable.c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Icon", p.icon.c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Arguments", p.arguments.c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"ItemTypes", std::to_wstring(p.itemTypes).c_str(), temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"Enabled", p.enabled ? L"1" : L"0", temp.c_str());
+        WritePrivateProfileStringW(section.c_str(), L"PassSelectionAsList", p.passSelectionAsList ? L"1" : L"0", temp.c_str());
+    }
+    WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
+    return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+}
+
+bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) return false;
+    if (PathIsRootW(path.c_str())) return (profile.itemTypes & ProfileDrives) != 0;
+    if (attributes & FILE_ATTRIBUTE_DIRECTORY) return (profile.itemTypes & ProfileDirectories) != 0;
+    return (profile.itemTypes & ProfileFiles) != 0;
+}
+
+bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& selectedPaths, DWORD* errorCode) {
+    if (errorCode) *errorCode = ERROR_SUCCESS;
+    if (!profile.enabled || profile.executable.empty() ||
+        GetFileAttributesW(profile.executable.c_str()) == INVALID_FILE_ATTRIBUTES || selectedPaths.empty()) {
+        if (errorCode) *errorCode = ERROR_FILE_NOT_FOUND;
+        return false;
+    }
+
+    std::vector<std::wstring> accepted;
+    for (const auto& path : selectedPaths)
+        if (IsProfilePathSupported(profile, path)) accepted.push_back(path);
+    if (accepted.empty()) {
+        if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
+        return false;
+    }
+
+    const bool hasListToken = profile.arguments.find(L"{selected_list}") != std::wstring::npos;
+    if (accepted.size() > 1 && !hasListToken && !profile.passSelectionAsList) {
+        for (const auto& path : accepted) {
+            const std::wstring parameters = BuildParameters(profile, { path });
+            SHELLEXECUTEINFOW info{};
+            info.cbSize = sizeof(info);
+            info.fMask = SEE_MASK_FLAG_NO_UI;
+            info.lpVerb = L"open";
+            info.lpFile = profile.executable.c_str();
+            info.lpParameters = parameters.c_str();
+            info.nShow = SW_SHOWNORMAL;
+            if (!ShellExecuteExW(&info)) {
+                if (errorCode) *errorCode = GetLastError();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    const std::wstring parameters = BuildParameters(profile, accepted);
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_FLAG_NO_UI;
+    info.lpVerb = L"open";
+    info.lpFile = profile.executable.c_str();
+    info.lpParameters = parameters.c_str();
+    info.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&info)) {
+        if (errorCode) *errorCode = GetLastError();
+        return false;
+    }
+    return true;
+}
