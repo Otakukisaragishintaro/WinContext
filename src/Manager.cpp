@@ -8,6 +8,7 @@
 #include <vector>
 #include <algorithm>
 #include "Config.h"
+#include "MenuManager.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -270,104 +271,152 @@ void QuickAdd() {
     }
 }
 
-void ScanRegistryKey(HKEY hive, const wchar_t* hiveName, const wchar_t* keyPath,
-    const wchar_t* context, std::vector<std::wstring>& rows) {
-    HKEY key{};
-    if (RegOpenKeyExW(hive, keyPath, 0, KEY_READ | KEY_WOW64_64KEY, &key) != ERROR_SUCCESS) return;
-    for (DWORD index = 0; index < 512; ++index) {
-        wchar_t subkey[512]{};
-        DWORD length = _countof(subkey);
-        const LONG result = RegEnumKeyExW(key, index, subkey, &length, nullptr, nullptr, nullptr, nullptr);
-        if (result == ERROR_NO_MORE_ITEMS) break;
-        if (result != ERROR_SUCCESS) continue;
-        HKEY child{};
-        if (RegOpenKeyExW(key, subkey, 0, KEY_READ | KEY_WOW64_64KEY, &child) != ERROR_SUCCESS) continue;
-        wchar_t display[1024]{};
-        DWORD bytes = sizeof(display);
-        DWORD type = 0;
-        RegQueryValueExW(child, nullptr, nullptr, &type, reinterpret_cast<BYTE*>(display), &bytes);
-        std::wstring row = L"[";
-        row += hiveName; row += L"] "; row += context; row += L" / ";
-        row += display[0] ? display : subkey;
-        row += L"  —  "; row += keyPath; row += L"\\";
-        row += subkey;
-        HKEY commandKey{};
-        if (RegOpenKeyExW(child, L"command", 0, KEY_READ | KEY_WOW64_64KEY, &commandKey) == ERROR_SUCCESS) {
-            wchar_t command[2048]{};
-            DWORD commandBytes = sizeof(command);
-            DWORD commandType = 0;
-            if (RegQueryValueExW(commandKey, nullptr, nullptr, &commandType,
-                reinterpret_cast<BYTE*>(command), &commandBytes) == ERROR_SUCCESS && command[0]) {
-                row += L"\n    命令：";
-                row += command;
-            }
-            RegCloseKey(commandKey);
-        }
-        rows.push_back(std::move(row));
-        RegCloseKey(child);
-        if (rows.size() >= 300) break;
-    }
-    RegCloseKey(key);
+enum : int {
+    IDC_MENU_LIST = 2101, IDC_MENU_DISABLE = 2102, IDC_MENU_RESTORE = 2103,
+    IDC_MENU_ELEVATE = 2104, IDC_MENU_REFRESH = 2105, IDC_MENU_CLOSE = 2106
+};
+HWND g_menuWindow{}, g_menuList{};
+std::vector<MenuEntry> g_systemEntries;
+
+HWND MenuControl(HWND parent, const wchar_t* cls, const wchar_t* text, DWORD style,
+    int x, int y, int w, int h, int id) {
+    HWND control = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+        x, y, w, h, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+        GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+    return control;
 }
 
-void ScanExtensionSpecificMenus(HKEY hive, const wchar_t* hiveName, std::vector<std::wstring>& rows) {
-    HKEY classes{};
-    if (RegOpenKeyExW(hive, L"Software\\Classes", 0, KEY_READ | KEY_WOW64_64KEY, &classes) != ERROR_SUCCESS) return;
-    for (DWORD i = 0; i < 4096 && rows.size() < 300; ++i) {
-        wchar_t name[256]{};
-        DWORD length = _countof(name);
-        const LONG result = RegEnumKeyExW(classes, i, name, &length, nullptr, nullptr, nullptr, nullptr);
-        if (result == ERROR_NO_MORE_ITEMS) break;
-        if (result != ERROR_SUCCESS) continue;
-        if (name[0] != L'.') continue;
-        const std::wstring base = L"Software\\Classes\\" + std::wstring(name);
-        const std::wstring shell = base + L"\\shell";
-        const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
-        ScanRegistryKey(hive, hiveName, shell.c_str(), L"按文件扩展名", rows);
-        ScanRegistryKey(hive, hiveName, handlers.c_str(), L"扩展名 COM 处理器", rows);
+void RefreshMenuInventory() {
+    if (!g_menuList) return;
+    EnumerateMenuEntries(g_systemEntries);
+    SendMessageW(g_menuList, LB_RESETCONTENT, 0, 0);
+    for (const auto& entry : g_systemEntries) {
+        std::wstring label = entry.disabled ? L"[已禁用·可恢复] " : (entry.hive + L" ");
+        label += entry.context + L" / " + entry.displayName;
+        if (!entry.command.empty()) {
+            label += L"  —  ";
+            label += entry.command.substr(0, 110);
+        }
+        SendMessageW(g_menuList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
     }
-    RegCloseKey(classes);
+}
+
+int SelectedMenuEntry() {
+    if (!g_menuList) return -1;
+    const LRESULT index = SendMessageW(g_menuList, LB_GETCURSEL, 0, 0);
+    return index == LB_ERR ? -1 : static_cast<int>(index);
+}
+
+void DisableSelectedMenuEntry() {
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
+    const auto& entry = g_systemEntries[index];
+    if (entry.disabled) {
+        MessageBoxW(g_menuWindow, L"该项目已经被 WinContext 隔离。可使用“恢复所选项”还原。", L"无需重复操作", MB_ICONINFORMATION);
+        return;
+    }
+    const std::wstring prompt = L"确定从右键菜单中移除“" + entry.displayName +
+        L"”吗？\n\nWinContext 会先复制完整注册表子树作为备份，再将该菜单注册项改名隔离。不会注销共享 COM 类，也不会删除目标程序。此操作可恢复。";
+    if (MessageBoxW(g_menuWindow, prompt.c_str(), L"可恢复地移除菜单项", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+    std::wstring error;
+    if (!SetMenuEntryDisabled(entry, true, error)) {
+        MessageBoxW(g_menuWindow, error.c_str(), L"无法移除菜单项", MB_ICONWARNING);
+        return;
+    }
+    RefreshMenuInventory();
+}
+
+void RestoreSelectedMenuEntry() {
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
+    const auto& entry = g_systemEntries[index];
+    if (!entry.disabled) {
+        MessageBoxW(g_menuWindow, L"所选项目不是 WinContext 隔离的项目。", L"无法恢复", MB_ICONINFORMATION);
+        return;
+    }
+    std::wstring error;
+    if (!SetMenuEntryDisabled(entry, false, error)) {
+        MessageBoxW(g_menuWindow, error.c_str(), L"恢复失败", MB_ICONWARNING);
+        return;
+    }
+    RefreshMenuInventory();
+}
+
+void ReopenManagerElevated() {
+    wchar_t path[32768]{};
+    const DWORD n = GetModuleFileNameW(nullptr, path, _countof(path));
+    if (!n || n >= _countof(path)) return;
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = L"runas";
+    info.lpFile = path;
+    info.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&info)) {
+        if (GetLastError() != ERROR_CANCELLED)
+            MessageBoxW(g_menuWindow, L"无法以管理员身份重新打开 WinContext。", L"启动失败", MB_ICONERROR);
+        return;
+    }
+    if (info.hProcess) CloseHandle(info.hProcess);
+}
+
+LRESULT CALLBACK MenuInventoryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CREATE:
+        g_menuWindow = hwnd;
+        MenuControl(hwnd, L"STATIC",
+            L"系统菜单清单：支持的注册表菜单项可安全隔离并恢复；未知/打包应用扩展不会被强制删除。",
+            SS_LEFT, 20, 12, 820, 36, 0);
+        g_menuList = MenuControl(hwnd, L"LISTBOX", L"",
+            LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 54, 820, 390, IDC_MENU_LIST);
+        MenuControl(hwnd, L"BUTTON", L"移除所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 20, 462, 170, 34, IDC_MENU_DISABLE);
+        MenuControl(hwnd, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 202, 462, 120, 34, IDC_MENU_RESTORE);
+        MenuControl(hwnd, L"BUTTON", L"以管理员身份重新打开", BS_PUSHBUTTON | WS_TABSTOP, 334, 462, 180, 34, IDC_MENU_ELEVATE);
+        MenuControl(hwnd, L"BUTTON", L"刷新", BS_PUSHBUTTON | WS_TABSTOP, 526, 462, 90, 34, IDC_MENU_REFRESH);
+        MenuControl(hwnd, L"BUTTON", L"关闭", BS_PUSHBUTTON | WS_TABSTOP, 750, 462, 90, 34, IDC_MENU_CLOSE);
+        RefreshMenuInventory();
+        return 0;
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDC_MENU_DISABLE: DisableSelectedMenuEntry(); return 0;
+        case IDC_MENU_RESTORE: RestoreSelectedMenuEntry(); return 0;
+        case IDC_MENU_ELEVATE: ReopenManagerElevated(); return 0;
+        case IDC_MENU_REFRESH: RefreshMenuInventory(); return 0;
+        case IDC_MENU_CLOSE: DestroyWindow(hwnd); return 0;
+        }
+        break;
+    case WM_DESTROY:
+        g_menuWindow = nullptr;
+        g_menuList = nullptr;
+        g_systemEntries.clear();
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
 }
 
 void ScanSystemMenus() {
-    std::vector<std::wstring> rows;
-    const wchar_t* roots[] = {
-        L"Software\\Classes\\*\\shell",
-        L"Software\\Classes\\AllFilesystemObjects\\shell",
-        L"Software\\Classes\\Directory\\shell",
-        L"Software\\Classes\\Directory\\Background\\shell",
-        L"Software\\Classes\\Drive\\shell",
-        L"Software\\Classes\\Folder\\shell",
-        L"Software\\Classes\\DesktopBackground\\shell"
-    };
-    const wchar_t* contexts[] = { L"所有文件", L"文件/文件夹", L"文件夹", L"文件夹空白处", L"磁盘", L"文件夹对象", L"桌面空白处" };
-    for (size_t i = 0; i < _countof(roots); ++i) {
-        ScanRegistryKey(HKEY_CURRENT_USER, L"HKCU", roots[i], contexts[i], rows);
-        ScanRegistryKey(HKEY_LOCAL_MACHINE, L"HKLM", roots[i], contexts[i], rows);
+    if (g_menuWindow && IsWindow(g_menuWindow)) {
+        ShowWindow(g_menuWindow, SW_SHOW);
+        SetForegroundWindow(g_menuWindow);
+        RefreshMenuInventory();
+        return;
     }
-    ScanExtensionSpecificMenus(HKEY_CURRENT_USER, L"HKCU", rows);
-    ScanExtensionSpecificMenus(HKEY_LOCAL_MACHINE, L"HKLM", rows);
-    const wchar_t* handlerRoots[] = {
-        L"Software\\Classes\\*\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers"
-    };
-    for (const auto* root : handlerRoots) {
-        ScanRegistryKey(HKEY_CURRENT_USER, L"HKCU", root, L"COM 扩展处理器", rows);
-        ScanRegistryKey(HKEY_LOCAL_MACHINE, L"HKLM", root, L"COM 扩展处理器", rows);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = MenuInventoryProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"WinContextSystemMenuInventory";
+    RegisterClassW(&wc);
+    g_menuWindow = CreateWindowExW(WS_EX_DLGMODALFRAME, wc.lpszClassName,
+        L"WinContext — 系统右键菜单管理", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
+        CW_USEDEFAULT, CW_USEDEFAULT, 880, 560, g_window, nullptr, wc.hInstance, nullptr);
+    if (g_menuWindow) {
+        ShowWindow(g_menuWindow, SW_SHOW);
+        UpdateWindow(g_menuWindow);
     }
-    std::wstring report = L"系统右键菜单扫描完成（只读）。\n\n";
-    report += L"发现项目数：" + std::to_wstring(rows.size()) + L"\n\n";
-    report += L"注意：本版本仅枚举常见注册位置，不会修改任何第三方注册表项。";
-    const size_t shown = (std::min)(rows.size(), static_cast<size_t>(24));
-    for (size_t i = 0; i < shown; ++i) {
-        report += L"\n\n"; report += rows[i];
-    }
-    if (rows.size() > shown) report += L"\n\n其余项目已省略。";
-    MessageBoxW(g_window, report.c_str(), L"系统右键菜单清单（只读）", MB_OK | MB_ICONINFORMATION);
-    Status(L"已完成只读扫描；当前不会禁用或删除第三方菜单。");
 }
-
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
