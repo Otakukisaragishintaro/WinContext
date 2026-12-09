@@ -137,7 +137,7 @@ public:
             std::vector<ToolProfile> profiles;
             if (LoadProfiles(profiles)) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || GetFileAttributesW(p.executable.c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+                    if (!p.enabled || p.executable.empty()) continue;
                     if (SelectionMatchesProfile(selection, p)) {
                         *state = ECS_ENABLED;
                         break;
@@ -147,8 +147,7 @@ public:
             return S_OK;
         }
 
-        if (profile.enabled &&
-            GetFileAttributesW(profile.executable.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        if (profile.enabled && !profile.executable.empty() &&
             SelectionMatchesProfile(selection, profile))
             *state = ECS_ENABLED;
         return S_OK;
