@@ -39,6 +39,23 @@ The LockHunter executable path is configured in `src/Config.h`. Edit that file b
 
 The script creates a local development signing certificate and imports it into the current user's Trusted People store. Review the script before running it. Do not distribute the generated private PFX file.
 
+## Install a prebuilt test release
+
+1. Download the Windows x64 ZIP from the repository's GitHub Releases page.
+2. Extract the entire ZIP to a permanent folder. Do not move individual files out of it.
+3. Confirm that `D:\LockHunter v3.4.3.146 LITE\LockHunter64.exe` exists.
+4. Open PowerShell in the extracted folder and run:
+
+       powershell -ExecutionPolicy Bypass -File .\Install-Release.ps1
+
+5. Restart File Explorer, then test files, folders, a fixed drive, and a removable USB drive.
+
+The release package is signed with a per-build self-signed test certificate. The installer trusts that certificate only for the current Windows user. This is a test build, not a production-signed installer.
+
+To remove the package and the matching test certificate, run:
+
+       powershell -ExecutionPolicy Bypass -File .\Uninstall-Release.ps1
+
 ## Required validation matrix
 
 Do not mark this project stable until all of these are tested on clean Windows 11 systems:
@@ -70,4 +87,4 @@ Do not mark this project stable until all of these are tested on clean Windows 1
 
 ## Uninstall
 
-Run `Uninstall.ps1`. This removes the current user's sparse package registration. It does not delete the LockHunter portable folder. The development certificate can be removed separately from the current user's certificate store after confirming it is not used by another local test package.
+Run `scripts/Uninstall.ps1` for a locally built package, or `Uninstall-Release.ps1` from the extracted release ZIP. This removes the current user's sparse package registration. It does not delete the LockHunter portable folder. The development certificate can be removed separately from the current user's certificate store after confirming it is not used by another local test package.
