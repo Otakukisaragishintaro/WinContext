@@ -1,0 +1,121 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <string>
+#include <vector>
+#include <iostream>
+#include "Config.h"
+#include "MenuManager.h"
+
+namespace {
+bool Check(bool condition, const wchar_t* message) {
+    if (!condition) std::wcerr << L"FAIL: " << message << L"\n";
+    return condition;
+}
+
+bool SetDefaultString(HKEY key, const wchar_t* value) {
+    return RegSetValueExW(key, nullptr, 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(value),
+        static_cast<DWORD>((wcslen(value) + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+}
+
+int wmain() {
+    bool ok = true;
+    ok &= Check(QuoteWindowsArgument(L"") == L"\"\"", L"empty argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"plain") == L"\"plain\"", L"plain argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"C:\\Program Files\\Tool\\tool.exe") ==
+        L"\"C:\\Program Files\\Tool\\tool.exe\"", L"spaces in argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"tail\\") == L"\"tail\\\\\"", L"trailing backslash quoting");
+    ok &= Check(QuoteWindowsArgument(L"a\"b") == L"\"a\\\"b\"", L"embedded quote escaping");
+    ok &= Check(QuoteWindowsArgument(L"C:\\测试\\文件.txt") == L"\"C:\\测试\\文件.txt\"", L"Unicode path quoting");
+    if (!ok) return 1;
+
+    const std::wstring root = L"Software\\Classes\\WinContext.Test";
+    const std::wstring parentPath = root + L"\\shell";
+    const std::wstring keyName = L"WinContextTestVerb";
+    RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+
+    HKEY verb{}, command{};
+    const std::wstring verbPath = parentPath + L"\\" + keyName;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, nullptr, 0,
+        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &verb, nullptr) != ERROR_SUCCESS) return 2;
+    ok &= Check(SetDefaultString(verb, L"WinContext Registry Test"), L"write test menu label");
+    if (RegCreateKeyExW(verb, L"command", 0, nullptr, 0, KEY_WRITE | KEY_WOW64_64KEY,
+        nullptr, &command, nullptr) != ERROR_SUCCESS) {
+        RegCloseKey(verb);
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 3;
+    }
+    ok &= Check(SetDefaultString(command, L"test.exe \"%1\""), L"write test command");
+    RegCloseKey(command);
+    RegCloseKey(verb);
+    if (!ok) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 4;
+    }
+
+    MenuEntry active;
+    active.hive = L"HKCU";
+    active.parentPath = parentPath;
+    active.keyName = keyName;
+    active.originalKeyName = keyName;
+    active.displayName = L"WinContext Registry Test";
+    active.context = L"Automated test";
+
+    std::wstring error;
+    if (!SetMenuEntryDisabled(active, true, error)) {
+        std::wcerr << L"Quarantine failed: " << error << L"\n";
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 5;
+    }
+
+    HKEY check{};
+    const LONG missing = RegOpenKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0,
+        KEY_READ | KEY_WOW64_64KEY, &check);
+    if (missing == ERROR_SUCCESS) RegCloseKey(check);
+    ok &= Check(missing == ERROR_FILE_NOT_FOUND, L"active registration removed after backup");
+
+    std::vector<MenuEntry> entries;
+    EnumerateMenuEntries(entries);
+    MenuEntry disabled;
+    bool found = false;
+    for (const auto& item : entries) {
+        if (item.disabled && item.hive == L"HKCU" && item.parentPath == parentPath &&
+            item.originalKeyName == keyName) {
+            disabled = item;
+            found = true;
+            break;
+        }
+    }
+    ok &= Check(found, L"disabled item is present in the restore journal");
+
+    if (found && !SetMenuEntryDisabled(disabled, false, error)) {
+        std::wcerr << L"Restore failed: " << error << L"\n";
+        ok = false;
+    }
+    if (found) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &check) == ERROR_SUCCESS) {
+            HKEY restoredCommand{};
+            wchar_t value[256]{};
+            DWORD bytes = sizeof(value);
+            DWORD type = 0;
+            const bool commandRestored =
+                RegOpenKeyExW(check, L"command", 0, KEY_READ | KEY_WOW64_64KEY, &restoredCommand) == ERROR_SUCCESS &&
+                RegQueryValueExW(restoredCommand, nullptr, nullptr, &type,
+                    reinterpret_cast<BYTE*>(value), &bytes) == ERROR_SUCCESS &&
+                std::wstring(value) == L"test.exe \"%1\"";
+            if (restoredCommand) RegCloseKey(restoredCommand);
+            RegCloseKey(check);
+            ok &= Check(commandRestored, L"restored command value matches original");
+        } else {
+            ok &= Check(false, L"restored registry key exists");
+        }
+        if (!disabled.backupKey.empty())
+            RegDeleteTreeW(HKEY_CURRENT_USER, disabled.backupKey.c_str());
+    }
+
+    RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+    if (!ok) return 6;
+    std::wcout << L"WinContext tests passed.\n";
+    return 0;
+}
