@@ -144,14 +144,15 @@ bool ReadFields(ToolProfile& p) {
     return true;
 }
 
-void Persist() {
+bool Persist() {
     if (!SaveProfiles(g_items)) {
         MessageBoxW(g_window, L"保存配置失败。请检查用户配置目录是否可写。", L"保存失败", MB_ICONERROR);
         Status(L"保存失败");
-        return;
+        return false;
     }
     RefreshList();
     Status(L"配置已保存。若资源管理器菜单未更新，请重新打开文件夹或重启资源管理器。");
+    return true;
 }
 
 void AddProfile() {
@@ -315,6 +316,7 @@ bool AddSingleDetectedPreset(const std::wstring& idPrefix, const std::wstring& n
 }
 
 void QuickAdd() {
+    const size_t originalCount = g_items.size();
     bool added = false;
     const DWORD common = ProfileFiles | ProfileDirectories;
     std::wstring warnings;
@@ -345,12 +347,25 @@ void QuickAdd() {
         lockHunterPaths, common | ProfileDrives, added, warnings);
 
     if (added) {
-        Persist();
-        Status(L"已添加检测到的常用软件。请检查路径和参数后再使用。");
+        std::wstring summary = L"即将添加以下右键菜单配置：\n\n";
+        for (size_t i = originalCount; i < g_items.size(); ++i) {
+            const auto& p = g_items[i];
+            summary += p.name + L"\n" + p.executable + L"\n参数：" + p.arguments + L"\n\n";
+        }
+        summary += L"确认保存这些配置，并安装 / 更新 WinContext 资源管理器扩展吗？";
+        if (MessageBoxW(g_window, summary.c_str(), L"确认一键配置", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            if (Persist()) RunPackageScript(L"Install-Release.ps1");
+        } else {
+            g_items.resize(originalCount);
+            g_selected = originalCount ? static_cast<int>(originalCount) - 1 : -1;
+            RefreshList();
+            if (g_selected >= 0) ShowSelected();
+            Status(L"已取消一键配置，未保存新菜单项。");
+        }
     } else if (warnings.empty()) {
         MessageBoxW(g_window,
             L"没有新增配置。可能未检测到安装，也可能这些软件已经添加。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
-            L"未发现可添加的软件", MB_ICONINFORMATION);
+            L"没有新增配置", MB_ICONINFORMATION);
     }
     if (!warnings.empty())
         MessageBoxW(g_window, warnings.c_str(), L"发现多个安装位置", MB_ICONINFORMATION);
@@ -525,7 +540,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 472, 100, 32, IDC_SAVE);
         Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 472, 102, 32, IDC_DELETE);
         Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 344, 376, 112, 32, IDC_TOGGLE);
-        Control(0, L"BUTTON", L"一键检测常用软件", BS_PUSHBUTTON | WS_TABSTOP, 470, 376, 150, 32, IDC_QUICK);
+        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 470, 376, 150, 32, IDC_QUICK);
         Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 634, 376, 160, 32, IDC_SCAN);
         Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 344, 430, 150, 32, IDC_INSTALL);
         Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 510, 430, 110, 32, IDC_UNINSTALL);
