@@ -81,7 +81,7 @@ It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GU
 
 ### System menu manager coverage
 
-The initial system inventory scans common \`Software\\Classes\` locations for classic shell verbs, extension-specific verbs, and \`shellex\\ContextMenuHandlers\` registrations in the 64-bit HKCU/HKLM views. Supported entries can be quarantined by renaming only their context-specific registration key after copying its complete registry subtree to a per-user backup location. The journal supports restoring the original key. This does not unregister the underlying COM class or delete the target application.
+The initial system inventory scans common `Software\Classes` locations for classic shell verbs, extension-specific verbs, and `shellex\ContextMenuHandlers` registrations in the 64-bit HKCU/HKLM views. Supported entries can be quarantined by renaming only their context-specific registration key after copying its complete registry subtree to a per-user backup location. The journal supports restoring the original key. This does not unregister the underlying COM class or delete the target application.
 
 Packaged application extensions, all modern Windows 11 menu providers, and arbitrary third-party registration schemes are not guaranteed to appear. Unsupported or unrecognized registration types must remain untouched. Quarantine is reversible removal, not permanent deletion. HKLM changes require launching the manager elevated; HKCU changes normally do not.
 
