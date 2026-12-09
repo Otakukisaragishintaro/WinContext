@@ -8,41 +8,23 @@ Examples include 7-Zip, 7-Zip ZS, LockHunter Portable, and arbitrary user-select
 
 ## Profile model
 
-Use a versioned UTF-8 JSON document stored per user under:
+The first implementation stores profiles in a per-user UTF-16 INI file:
 
-    %LOCALAPPDATA%\WinContext\profiles.json
+    %LOCALAPPDATA%\WinContext\profiles.ini
 
-Conceptual schema:
+The file contains a [Profiles] Count value and numbered [ProfileN] sections. Each profile stores:
 
-    {
-      "schemaVersion": 1,
-      "profiles": [
-        {
-          "id": "7zip-default",
-          "name": "Open with 7-Zip",
-          "enabled": true,
-          "executable": "C:\\Program Files\\7-Zip\\7zFM.exe",
-          "icon": "",
-          "arguments": "{selected}",
-          "itemTypes": ["file", "directory"],
-          "selectionMode": "each"
-        }
-      ]
-    }
+- Id: stable profile identifier.
+- Name: context-menu title shown to the user.
+- Enabled: whether the profile is active.
+- Executable: absolute path to the target executable.
+- Icon: optional icon source path.
+- Arguments: explicit argument template.
+- ItemTypes: bitmask for file, directory, and drive support.
+- PassSelectionAsList: explicit multi-selection mode; requires {selected_list}.
 
-This is a design example, not a claim that the current v0.1.x executable already reads this schema.
-
-### Required fields
-
-- id: stable profile identifier.
-- name: context-menu title shown to the user.
-- enabled: whether the profile is active.
-- executable: absolute path to the target executable.
-- icon: optional icon source path and optional resource index.
-- arguments: explicit argument template.
-- itemTypes: supported shell item types such as file, directory, and drive.
-- selectionMode: whether selected items are passed individually or as one multi-item argument sequence.
-
+This is the current on-disk implementation. The earlier JSON schema was a design sketch and is not the format read by the current code.
+ 
 ## Argument-template safety
 
 The first implementation should support a small documented token set:
