@@ -171,7 +171,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             HWND c = CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style, x, y, w, h, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
             SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE); return c;
         };
-        make(0, L"STATIC", L"LockHunter Windows 11 右键菜单", SS_LEFT, 24, 20, 500, 30, 0);
+        make(0, L"STATIC", L"WinContext - Windows 11 右键菜单管理器", SS_LEFT, 24, 20, 500, 30, 0);
         make(0, L"STATIC", L"选择 LockHunter64.exe，然后安装或卸载右键菜单扩展。", SS_LEFT, 24, 54, 500, 24, 0);
         g_status = make(0, L"STATIC", L"状态：正在检测……", SS_LEFT, 24, 92, 500, 24, IDC_STATUS);
         make(0, L"STATIC", L"LockHunter 程序路径：", SS_LEFT, 24, 132, 500, 22, 0);
@@ -206,7 +206,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.lpszClassName = L"LockHunterMenuManagerWindow";
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
-    g_window = CreateWindowExW(0, wc.lpszClassName, L"LockHunter Win11 Menu 管理器", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+    g_window = CreateWindowExW(0, wc.lpszClassName, L"WinContext 管理器（当前原型：LockHunter）", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT, CW_USEDEFAULT, 570, 350, nullptr, nullptr, instance, nullptr);
     if (!g_window) return 1;
     ShowWindow(g_window, show); UpdateWindow(g_window);
