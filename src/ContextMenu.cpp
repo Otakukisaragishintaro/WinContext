@@ -14,7 +14,7 @@ static std::wstring GetLockHunterPath() {
     const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH);
     if (length == 0 || length >= MAX_PATH) return {};
     const std::wstring configPath = std::wstring(localAppData) +
-        L"\LockHunterWin11Menu\config.ini";
+        L"\\LockHunterWin11Menu\\config.ini";
     wchar_t executable[MAX_PATH]{};
     GetPrivateProfileStringW(L"LockHunter", L"ExePath", L"", executable,
         MAX_PATH, configPath.c_str());
