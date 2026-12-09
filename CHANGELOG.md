@@ -24,3 +24,4 @@
 - Remove the developer-specific executable path; the installer now prompts for LockHunter64.exe and stores it per-user.
 - Allow users to update the saved path by rerunning the installer.
 - Update uninstall to remove the test certificate and saved configuration.
+- Rebuild and package validation passed in GitHub Actions on Windows CI.
