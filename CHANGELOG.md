@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — WinContext generalization
+
+- Rename the product concept from a LockHunter-only Explorer menu helper to WinContext, a general Windows 11 context-menu extension manager.
+- Define the target use case: add configurable menu entries for classic desktop programs that lack a modern Windows 11 first-layer context-menu integration, including 7-Zip, 7-Zip ZS, and LockHunter.
+- Document the planned profile-driven architecture, argument templates, item-type filters, multi-tool support, and configuration migration.
+- The v0.1.x package and COM invocation remain LockHunter-specific until the generic dispatcher and profile-management GUI are implemented.
+
 ## v0.1.4 (GUI installer test build)
 
 - Add a lightweight native Windows GUI manager with installed-state detection; it is a standalone native x64 Win32 executable and needs no .NET runtime.
@@ -12,7 +19,7 @@
 
 ## v0.1.3 (test build)
 
-- Compile the native Explorer command with MSVC's `/utf-8` option so Chinese menu text in UTF-8 source files is converted correctly to UTF-16.
+- Compile the native Explorer command with MSVC's /utf-8 option so Chinese menu text in UTF-8 source files is converted correctly to UTF-16.
 - Make the uninstaller request administrator permission through UAC instead of immediately failing when launched from a normal PowerShell window.
 - Wait for the elevated uninstall process and report if UAC elevation cannot be started or is declined.
 - Update the Windows CI release workflow to publish v0.1.3.
@@ -26,7 +33,7 @@
 
 ## v0.1.1 (test build)
 
-- Fix MSIX test-certificate trust by importing the signing certificate into the current user's Trusted Root Certification Authorities store.
+- Fix MSIX test-certificate trust by importing the package's self-signed signer into the current user's Trusted Root Certification Authorities store.
 - Remove the developer-specific executable path; the installer now prompts for LockHunter64.exe and stores it per-user.
 - Allow users to update the saved path by rerunning the installer.
 - Update uninstall to remove the test certificate and saved configuration.
@@ -34,9 +41,9 @@
 
 ## v0.1.0 — Windows x64 test build
 
-- Added a native `IExplorerCommand` COM extension for the modern Windows 11 File Explorer menu.
+- Added a native IExplorerCommand COM extension for the modern Windows 11 File Explorer menu.
 - Registered file, directory, and Drive shell item types.
-- Normalized drive-root paths to the `D:` form expected by LockHunter.
+- Normalized drive-root paths to the D: form expected by LockHunter.
 - Added a self-contained MSIX package with per-user install and uninstall scripts.
 - Added package logos, Windows x64 CI compilation, signed packaging, and an SHA-256 checksum.
 - The release is experimental and requires testing on the target Windows 11 system.
@@ -44,6 +51,7 @@
 
 ## Notes
 
-- LockHunter binaries are not included.
+- Third-party application binaries are not included.
+- The current v0.1.x implementation remains LockHunter-specific.
 - Windows 11 26H2 runtime behavior has not been independently verified.
 - This is a pre-release test build, not a production-signed release.
