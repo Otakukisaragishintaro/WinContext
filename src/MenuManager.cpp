@@ -192,6 +192,7 @@ void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
         if (RegOpenKeyExW(parent, keyName, 0, KEY_READ | KEY_WOW64_64KEY, &child) != ERROR_SUCCESS) continue;
         wchar_t display[1024]{};
         ReadStringValue(child, nullptr, display, _countof(display));
+        if (!display[0]) ReadStringValue(child, L"MUIVerb", display, _countof(display));
         MenuEntry entry;
         entry.hive = hiveName;
         entry.parentPath = parentPath;
@@ -210,6 +211,19 @@ void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
             wchar_t handler[512]{};
             ReadStringValue(child, nullptr, handler, _countof(handler));
             entry.command = handler;
+        }
+        const wchar_t* handlerValues[] = {
+            L"ExplorerCommandHandler", L"DelegateExecute", L"ExtendedSubCommandsKey", L"CommandStateHandler"
+        };
+        for (const auto* valueName : handlerValues) {
+            wchar_t value[512]{};
+            ReadStringValue(child, valueName, value, _countof(value));
+            if (value[0]) {
+                if (!entry.command.empty()) entry.command += L" | ";
+                entry.command += valueName;
+                entry.command += L"=";
+                entry.command += value;
+            }
         }
         entries.push_back(std::move(entry));
         RegCloseKey(child);
