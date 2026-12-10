@@ -51,7 +51,7 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 
 ## Cascading 7-Zip presets
 
-The 7-Zip and 7-Zip ZS Quick Add presets create a parent menu and child commands rather than a generic file-manager launch. The child commands are archive creation in 7z/ZIP formats, extraction to the archive's parent folder, extraction to a folder named after the archive, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; runtime behavior and 7-Zip ZS switch compatibility still require Windows testing.
+The 7-Zip and 7-Zip ZS Quick Add presets create a parent menu and child commands rather than a generic file-manager launch. The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; runtime behavior and 7-Zip ZS switch compatibility still require Windows testing.
 
 ## GUI manager
 
