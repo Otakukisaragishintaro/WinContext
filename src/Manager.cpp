@@ -31,7 +31,14 @@ enum : int {
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
     IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028, IDC_BULK_GROUP_LABEL = 1029, IDC_ABOUT = 1030,
-    IDC_ABOUT_GITHUB = 1031, IDC_ABOUT_CLOSE = 1032
+    IDC_ABOUT_GITHUB = 1031, IDC_ABOUT_CLOSE = 1032,
+    IDC_PAGE_CONFIG = 1033, IDC_PAGE_LEGACY = 1034,
+    IDC_LEGACY_SEARCH = 2201, IDC_LEGACY_FILTER = 2202, IDC_LEGACY_LIST = 2203,
+    IDC_LEGACY_DETAILS = 2204, IDC_LEGACY_REFRESH = 2205, IDC_LEGACY_DISABLE = 2206,
+    IDC_LEGACY_RESTORE = 2207, IDC_LEGACY_ELEVATE = 2208,
+    IDC_LEGACY_NAME = 2209, IDC_LEGACY_EXE = 2210, IDC_LEGACY_ARGS = 2211,
+    IDC_LEGACY_BROWSE = 2212, IDC_LEGACY_FILES = 2213, IDC_LEGACY_FOLDERS = 2214,
+    IDC_LEGACY_BACKGROUND = 2215, IDC_LEGACY_DRIVES = 2216, IDC_LEGACY_ADD = 2217
 };
 // Keep this display version aligned with Package/AppxManifest.xml and the Git tag.
 constexpr wchar_t kWinContextVersion[] = L"1.1.9.0";
@@ -45,6 +52,14 @@ HWND g_title{}, g_labelProfiles{}, g_labelName{}, g_labelExe{}, g_labelArgs{}, g
 std::vector<ToolProfile> g_items;
 int g_selected = -1;
 bool g_loading = false;
+std::vector<HWND> g_configPageControls, g_legacyPageControls;
+bool g_buildingLegacyPage = false;
+bool g_legacyPageActive = false;
+HWND g_legacySearch{}, g_legacyFilter{}, g_legacyList{}, g_legacyDetails{}, g_legacyStatus{};
+HWND g_legacyName{}, g_legacyExe{}, g_legacyArgs{};
+std::vector<MenuEntry> g_systemEntries;
+std::vector<size_t> g_visibleMenuEntryIndices;
+MenuInventorySummary g_inventorySummary{};
 
 void Status(const std::wstring& text);
 
@@ -97,11 +112,13 @@ HWND Control(DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
         x, y, w, h, g_window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
         GetModuleHandleW(nullptr), nullptr);
     SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+    if (control && id != IDC_ABOUT && id != IDC_PAGE_CONFIG && id != IDC_PAGE_LEGACY)
+        (g_buildingLegacyPage ? g_legacyPageControls : g_configPageControls).push_back(control);
     return control;
 }
 
 void LayoutMainWindow(HWND hwnd) {
-    if (!hwnd || !IsWindow(g_profiles)) return;
+    if (!hwnd) return;
     RECT client{};
     GetClientRect(hwnd, &client);
     const UINT dpi = GetDpiForWindow(hwnd);
@@ -116,8 +133,10 @@ void LayoutMainWindow(HWND hwnd) {
     auto move = [&](HWND control, int x, int y, int w, int h) {
         if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
     };
-    move(g_title, margin, 14, width - margin * 2 - 104, 28);
-    move(GetDlgItem(hwnd, IDC_ABOUT), width - margin - 88, 10, 88, 30);
+    move(g_title, margin, 14, width - margin * 2 - 390, 28);
+    move(GetDlgItem(hwnd, IDC_PAGE_CONFIG), width - margin - 362, 10, 112, 30);
+    move(GetDlgItem(hwnd, IDC_PAGE_LEGACY), width - margin - 240, 10, 150, 30);
+    move(GetDlgItem(hwnd, IDC_ABOUT), width - margin - 78, 10, 78, 30);
     move(g_labelProfiles, margin, 50, leftWidth, 22);
     move(g_profiles, margin, 76, leftWidth, listHeight);
     move(GetDlgItem(hwnd, IDC_SELECT_ALL), margin, 86 + listHeight, 88, 30);
@@ -891,57 +910,125 @@ void QuickAdd() {
         MessageBoxW(g_window, warnings.c_str(), L"发现多个安装位置", MB_ICONINFORMATION);
 }
 
-enum : int {
-    IDC_MENU_LIST = 2101, IDC_MENU_DISABLE = 2102, IDC_MENU_RESTORE = 2103,
-    IDC_MENU_ELEVATE = 2104, IDC_MENU_REFRESH = 2105, IDC_MENU_CLOSE = 2106
-};
-HWND g_menuWindow{}, g_menuList{};
-std::vector<MenuEntry> g_systemEntries;
-
-HWND MenuControl(HWND parent, const wchar_t* cls, const wchar_t* text, DWORD style,
-    int x, int y, int w, int h, int id) {
-    HWND control = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
-        x, y, w, h, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
-        GetModuleHandleW(nullptr), nullptr);
-    SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
-    return control;
+// The classic-menu page is deliberately separate from modern WinContext
+// profiles. It inventories registry-backed legacy verbs/handlers and supports
+// reversible quarantine plus creation of new classic shell verbs.
+std::wstring LegacyEntryLabel(const MenuEntry& entry) {
+    std::wstring label = entry.disabled ? L"[已隔离] " : L"";
+    label += entry.hive + (entry.registryView == KEY_WOW64_32KEY ? L" [32位] " : L" [64位] ");
+    label += entry.context + L" / " + entry.displayName;
+    if (entry.managedByWinContext) label = L"[WinContext] " + label;
+    return label;
 }
 
-void RefreshMenuInventory() {
-    if (!g_menuList) return;
-    EnumerateMenuEntries(g_systemEntries);
-    SendMessageW(g_menuList, LB_RESETCONTENT, 0, 0);
-    for (const auto& entry : g_systemEntries) {
-        std::wstring label = entry.disabled ? L"[已禁用·可恢复] " : (entry.hive + L" ");
-        label += entry.context + L" / " + entry.displayName;
-        if (!entry.command.empty()) {
-            label += L"  —  ";
-            label += entry.command.substr(0, 110);
-        }
-        SendMessageW(g_menuList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+bool LegacyEntryMatchesFilter(const MenuEntry& entry, int filter) {
+    switch (filter) {
+    case 1: return !entry.disabled;
+    case 2: return entry.disabled;
+    case 3: return entry.registryType.find(L"传统") != std::wstring::npos;
+    case 4: return entry.registryType.find(L"COM") != std::wstring::npos ||
+                   entry.registryType.find(L"处理器") != std::wstring::npos;
+    case 5: return !entry.canDisable;
+    case 6: return entry.managedByWinContext;
+    default: return true;
     }
 }
 
+void ShowLegacySelectionDetails();
+
+void UpdateLegacyList() {
+    if (!g_legacyList) return;
+    wchar_t queryBuffer[1024]{};
+    if (g_legacySearch) GetWindowTextW(g_legacySearch, queryBuffer, _countof(queryBuffer));
+    const std::wstring query(queryBuffer);
+    const LRESULT selectedFilter = SendMessageW(g_legacyFilter, CB_GETCURSEL, 0, 0);
+    const int filter = selectedFilter == CB_ERR ? 0 : static_cast<int>(selectedFilter);
+    SendMessageW(g_legacyList, LB_RESETCONTENT, 0, 0);
+    g_visibleMenuEntryIndices.clear();
+    for (size_t i = 0; i < g_systemEntries.size(); ++i) {
+        const auto& entry = g_systemEntries[i];
+        if (!LegacyEntryMatchesFilter(entry, filter)) continue;
+        if (!query.empty() &&
+            !ContainsInsensitive(entry.displayName, query) &&
+            !ContainsInsensitive(entry.command, query) &&
+            !ContainsInsensitive(entry.parentPath, query) &&
+            !ContainsInsensitive(entry.context, query) &&
+            !ContainsInsensitive(entry.registryType, query) &&
+            !ContainsInsensitive(entry.hive, query)) continue;
+        const std::wstring label = LegacyEntryLabel(entry);
+        SendMessageW(g_legacyList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+        g_visibleMenuEntryIndices.push_back(i);
+    }
+    if (g_visibleMenuEntryIndices.empty())
+        SendMessageW(g_legacyList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"（没有符合筛选条件的菜单项）"));
+    SendMessageW(g_legacyList, LB_SETCURSEL, g_visibleMenuEntryIndices.empty() ? -1 : 0, 0);
+    ShowLegacySelectionDetails();
+}
+
 int SelectedMenuEntry() {
-    if (!g_menuList) return -1;
-    const LRESULT index = SendMessageW(g_menuList, LB_GETCURSEL, 0, 0);
-    return index == LB_ERR ? -1 : static_cast<int>(index);
+    if (!g_legacyList) return -1;
+    const LRESULT row = SendMessageW(g_legacyList, LB_GETCURSEL, 0, 0);
+    if (row == LB_ERR || row < 0 || row >= static_cast<LRESULT>(g_visibleMenuEntryIndices.size())) return -1;
+    return static_cast<int>(g_visibleMenuEntryIndices[static_cast<size_t>(row)]);
+}
+
+void ShowLegacySelectionDetails() {
+    if (!g_legacyDetails) return;
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) {
+        SetWindowTextW(g_legacyDetails,
+            L"选择左侧的传统菜单项以查看注册来源、菜单类型和执行命令。\r\n\r\n"
+            L"注意：Windows 11 的新版菜单、打包应用扩展和部分第三方 Shell 扩展不一定使用传统注册表动词。"
+            L"此页面会显示可识别的注册来源，不会对无法安全识别的项目执行删除。");
+        EnableWindow(GetDlgItem(g_window, IDC_LEGACY_DISABLE), FALSE);
+        EnableWindow(GetDlgItem(g_window, IDC_LEGACY_RESTORE), FALSE);
+        return;
+    }
+    const auto& entry = g_systemEntries[static_cast<size_t>(index)];
+    std::wstring detail;
+    detail += L"菜单名称： " + entry.displayName + L"\r\n";
+    detail += L"注册类型： " + entry.registryType + L"\r\n";
+    detail += L"上下文： " + entry.context + L"\r\n";
+    detail += L"注册表位置： " + entry.hive + (entry.registryView == KEY_WOW64_32KEY ? L"（32 位视图）" : L"（64 位视图）") + L"\r\n";
+    detail += L"父级路径： " + entry.parentPath + L"\r\n";
+    detail += L"键名称： " + entry.keyName + L"\r\n";
+    detail += L"状态： " + std::wstring(entry.disabled ? L"已由 WinContext 隔离，可恢复" : L"当前注册有效") + L"\r\n";
+    detail += L"管理能力： " + std::wstring(entry.canDisable ? L"支持备份后隔离 / 恢复" : L"只读（不执行修改）") + L"\r\n";
+    detail += L"WinContext 创建： " + std::wstring(entry.managedByWinContext ? L"是" : L"否") + L"\r\n";
+    detail += L"图标： " + (entry.icon.empty() ? L"（未指定）" : entry.icon) + L"\r\n";
+    detail += L"命令 / COM 标识：\r\n" + (entry.command.empty() ? L"（未发现 command 或处理器值）" : entry.command);
+    SetWindowTextW(g_legacyDetails, detail.c_str());
+    EnableWindow(GetDlgItem(g_window, IDC_LEGACY_DISABLE), !entry.disabled && entry.canDisable);
+    EnableWindow(GetDlgItem(g_window, IDC_LEGACY_RESTORE), entry.disabled);
+}
+
+void RefreshMenuInventory() {
+    if (!g_legacyList) return;
+    EnumerateMenuEntries(g_systemEntries, &g_inventorySummary);
+    UpdateLegacyList();
+    std::wstring status = L"已读取 " + std::to_wstring(g_inventorySummary.entryCount) +
+        L" 个可识别的传统注册项（包含 HKCU/HKLM、32/64 位视图）。";
+    if (g_inventorySummary.truncated)
+        status += L" 已达到 20,000 项安全上限，请缩小范围后再次扫描。";
+    status += L" 现代打包扩展和部分私有 COM 提供程序不在通用注册表清单范围内。";
+    SetWindowTextW(g_legacyStatus, status.c_str());
 }
 
 void DisableSelectedMenuEntry() {
     const int index = SelectedMenuEntry();
     if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
-    const auto& entry = g_systemEntries[index];
-    if (entry.disabled) {
-        MessageBoxW(g_menuWindow, L"该项目已经被 WinContext 隔离。可使用“恢复所选项”还原。", L"无需重复操作", MB_ICONINFORMATION);
+    const auto& entry = g_systemEntries[static_cast<size_t>(index)];
+    if (entry.disabled || !entry.canDisable) {
+        MessageBoxW(g_window, L"该项目已隔离或属于只读注册类型。", L"无法修改", MB_ICONINFORMATION);
         return;
     }
-    const std::wstring prompt = L"确定从右键菜单中移除“" + entry.displayName +
-        L"”吗？\n\nWinContext 会先复制完整注册表子树作为备份，再移除该菜单对应的注册项。不会注销共享 COM 类，也不会删除目标程序。此操作可恢复。";
-    if (MessageBoxW(g_menuWindow, prompt.c_str(), L"可恢复地移除菜单项", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+    const std::wstring prompt = L"确定从“" + entry.context + L"”中隔离“" + entry.displayName +
+        L"”吗？\r\n\r\nWinContext 会先备份完整的菜单注册表子树，再移除这个上下文对应的注册项。"
+        L"不会卸载目标软件，不会注销共享 COM 类，也不会删除 DLL / EXE。此操作可恢复。";
+    if (MessageBoxW(g_window, prompt.c_str(), L"备份后隔离传统菜单", MB_YESNO | MB_ICONWARNING) != IDYES) return;
     std::wstring error;
     if (!SetMenuEntryDisabled(entry, true, error)) {
-        MessageBoxW(g_menuWindow, error.c_str(), L"无法移除菜单项", MB_ICONWARNING);
+        MessageBoxW(g_window, error.c_str(), L"无法隔离菜单项", MB_ICONWARNING);
         return;
     }
     RefreshMenuInventory();
@@ -950,14 +1037,11 @@ void DisableSelectedMenuEntry() {
 void RestoreSelectedMenuEntry() {
     const int index = SelectedMenuEntry();
     if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
-    const auto& entry = g_systemEntries[index];
-    if (!entry.disabled) {
-        MessageBoxW(g_menuWindow, L"所选项目不是 WinContext 隔离的项目。", L"无法恢复", MB_ICONINFORMATION);
-        return;
-    }
+    const auto& entry = g_systemEntries[static_cast<size_t>(index)];
+    if (!entry.disabled) return;
     std::wstring error;
     if (!SetMenuEntryDisabled(entry, false, error)) {
-        MessageBoxW(g_menuWindow, error.c_str(), L"恢复失败", MB_ICONWARNING);
+        MessageBoxW(g_window, error.c_str(), L"恢复失败", MB_ICONWARNING);
         return;
     }
     RefreshMenuInventory();
@@ -975,68 +1059,88 @@ void ReopenManagerElevated() {
     info.nShow = SW_SHOWNORMAL;
     if (!ShellExecuteExW(&info)) {
         if (GetLastError() != ERROR_CANCELLED)
-            MessageBoxW(g_menuWindow, L"无法以管理员身份重新打开 WinContext。", L"启动失败", MB_ICONERROR);
+            MessageBoxW(g_window, L"无法以管理员身份重新打开 WinContext。", L"启动失败", MB_ICONERROR);
         return;
     }
     if (info.hProcess) CloseHandle(info.hProcess);
 }
 
-LRESULT CALLBACK MenuInventoryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
-    case WM_CREATE:
-        g_menuWindow = hwnd;
-        MenuControl(hwnd, L"STATIC",
-            L"系统菜单清单：支持的注册表菜单项可安全隔离并恢复；未知/打包应用扩展不会被强制删除。",
-            SS_LEFT, 20, 12, 820, 36, 0);
-        g_menuList = MenuControl(hwnd, L"LISTBOX", L"",
-            LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 54, 820, 390, IDC_MENU_LIST);
-        MenuControl(hwnd, L"BUTTON", L"移除所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 20, 462, 170, 34, IDC_MENU_DISABLE);
-        MenuControl(hwnd, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 202, 462, 120, 34, IDC_MENU_RESTORE);
-        MenuControl(hwnd, L"BUTTON", L"以管理员身份重新打开", BS_PUSHBUTTON | WS_TABSTOP, 334, 462, 180, 34, IDC_MENU_ELEVATE);
-        MenuControl(hwnd, L"BUTTON", L"刷新", BS_PUSHBUTTON | WS_TABSTOP, 526, 462, 90, 34, IDC_MENU_REFRESH);
-        MenuControl(hwnd, L"BUTTON", L"关闭", BS_PUSHBUTTON | WS_TABSTOP, 750, 462, 90, 34, IDC_MENU_CLOSE);
-        RefreshMenuInventory();
-        return 0;
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_MENU_DISABLE: DisableSelectedMenuEntry(); return 0;
-        case IDC_MENU_RESTORE: RestoreSelectedMenuEntry(); return 0;
-        case IDC_MENU_ELEVATE: ReopenManagerElevated(); return 0;
-        case IDC_MENU_REFRESH: RefreshMenuInventory(); return 0;
-        case IDC_MENU_CLOSE: DestroyWindow(hwnd); return 0;
+void BrowseLegacyExecutable() {
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
+    COMDLG_FILTERSPEC filter{ L"应用程序 (*.exe)", L"*.exe" };
+    dialog->SetFileTypes(1, &filter);
+    dialog->SetTitle(L"选择要添加到传统右键菜单的程序 EXE");
+    dialog->SetOptions(FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
+    if (SUCCEEDED(dialog->Show(g_window))) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&item))) {
+            PWSTR selected = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &selected))) {
+                SetWindowTextW(g_legacyExe, selected);
+                CoTaskMemFree(selected);
+            }
+            item->Release();
         }
-        break;
-    case WM_DESTROY:
-        g_menuWindow = nullptr;
-        g_menuList = nullptr;
-        g_systemEntries.clear();
-        return 0;
     }
-    return DefWindowProcW(hwnd, msg, wp, lp);
+    dialog->Release();
 }
 
-void ScanSystemMenus() {
-    if (g_menuWindow && IsWindow(g_menuWindow)) {
-        ShowWindow(g_menuWindow, SW_SHOW);
-        SetForegroundWindow(g_menuWindow);
-        RefreshMenuInventory();
+void AddLegacyMenuFromPage() {
+    wchar_t name[512]{}, executable[32768]{}, arguments[8192]{};
+    GetWindowTextW(g_legacyName, name, _countof(name));
+    GetWindowTextW(g_legacyExe, executable, _countof(executable));
+    GetWindowTextW(g_legacyArgs, arguments, _countof(arguments));
+    LegacyMenuSpec spec;
+    spec.name = name;
+    spec.executable = executable;
+    spec.arguments = arguments[0] ? arguments : L"{selected}";
+    spec.itemScopes = 0;
+    if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FILES), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeFiles;
+    if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FOLDERS), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeFolders;
+    if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_BACKGROUND), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeDirectoryBackground;
+    if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_DRIVES), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeDrives;
+    std::vector<MenuEntry> created;
+    std::wstring error;
+    if (!AddLegacyMenuEntry(spec, created, error)) {
+        MessageBoxW(g_window, error.c_str(), L"无法创建传统菜单项", MB_ICONWARNING);
         return;
     }
-    WNDCLASSW wc{};
-    wc.lpfnWndProc = MenuInventoryProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"WinContextSystemMenuInventory";
-    RegisterClassW(&wc);
-    g_menuWindow = CreateWindowExW(WS_EX_DLGMODALFRAME, wc.lpszClassName,
-        L"WinContext — 系统右键菜单管理", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
-        CW_USEDEFAULT, CW_USEDEFAULT, 880, 560, g_window, nullptr, wc.hInstance, nullptr);
-    if (g_menuWindow) {
-        ShowWindow(g_menuWindow, SW_SHOW);
-        UpdateWindow(g_menuWindow);
+    SetWindowTextW(g_legacyName, L"");
+    SetWindowTextW(g_legacyArgs, L"{selected}");
+    RefreshMenuInventory();
+    for (size_t row = 0; row < g_visibleMenuEntryIndices.size(); ++row) {
+        const auto& candidate = g_systemEntries[g_visibleMenuEntryIndices[row]];
+        const bool found = std::any_of(created.begin(), created.end(), [&](const MenuEntry& item) {
+            return item.parentPath == candidate.parentPath && item.keyName == candidate.keyName;
+        });
+        if (found) {
+            SendMessageW(g_legacyList, LB_SETCURSEL, static_cast<WPARAM>(row), 0);
+            ShowLegacySelectionDetails();
+            break;
+        }
     }
+    MessageBoxW(g_window,
+        L"传统右键菜单项已添加。Windows 11 通常会将这类旧式 Shell 菜单显示在“显示更多选项”中。\r\n\r\n"
+        L"如果添加了多个适用范围，同一个菜单名称会分别注册到对应的文件、文件夹或磁盘上下文。",
+        L"添加成功", MB_ICONINFORMATION);
 }
+
+void ShowMainPage(bool legacy) {
+    g_legacyPageActive = legacy;
+    for (HWND control : g_configPageControls) ShowWindow(control, legacy ? SW_HIDE : SW_SHOW);
+    for (HWND control : g_legacyPageControls) ShowWindow(control, legacy ? SW_SHOW : SW_HIDE);
+    if (legacy) {
+        RefreshMenuInventory();
+        SetFocus(g_legacySearch);
+    } else {
+        SetFocus(g_profiles);
+    }
+    InvalidateRect(g_window, nullptr, TRUE);
+}
+
+void ScanSystemMenus() { ShowMainPage(true); }
+
 LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
@@ -1114,8 +1218,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
         g_window = hwnd;
-        g_title = Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
-        Control(0, L"BUTTON", L"关于", BS_PUSHBUTTON | WS_TABSTOP, 1000, 10, 88, 30, IDC_ABOUT);
+        Control(0, L"BUTTON", L"新版菜单配置", BS_PUSHBUTTON | WS_TABSTOP, 740, 10, 112, 30, IDC_PAGE_CONFIG);
+        Control(0, L"BUTTON", L"旧版右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 862, 10, 150, 30, IDC_PAGE_LEGACY);
+        Control(0, L"BUTTON", L"关于", BS_PUSHBUTTON | WS_TABSTOP, 1020, 10, 78, 30, IDC_ABOUT);
+        g_title = Control(0, L"STATIC", L"WinContext — Windows 11 新版菜单配置", SS_LEFT, 20, 14, 700, 28, 0);
         g_labelProfiles = Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 310, 22, 0);
         g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_EXTENDEDSEL | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
         Control(0, L"BUTTON", L"全选", BS_PUSHBUTTON | WS_TABSTOP, 20, 670, 88, 30, IDC_SELECT_ALL);
@@ -1148,17 +1254,54 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"BUTTON", L"新建分组", BS_PUSHBUTTON | WS_TABSTOP, 330, 620, 110, 34, IDC_ADD_GROUP);
         Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 354, 466, 112, 34, IDC_TOGGLE);
         Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 480, 466, 154, 34, IDC_QUICK);
-        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 648, 466, 170, 34, IDC_SCAN);
+        Control(0, L"BUTTON", L"管理旧版右键菜单 →", BS_PUSHBUTTON | WS_TABSTOP, 648, 466, 170, 34, IDC_SCAN);
         Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 354, 510, 154, 34, IDC_INSTALL);
         Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 520, 510, 116, 34, IDC_UNINSTALL);
         g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 700, 1100, 22, IDC_STATUS);
+
+        // Create a second control set in the same top-level window. This is a
+        // real page switch, not a nested dialog, and keeps both editors separate.
+        g_buildingLegacyPage = true;
+        Control(0, L"STATIC", L"旧版右键菜单：扫描传统注册表 Shell 动词和 COM 处理器；可查看来源、隔离并恢复，也可新建传统菜单项。", SS_LEFT, 20, 48, 1100, 30, 0);
+        Control(0, L"STATIC", L"搜索", SS_LEFT, 20, 84, 48, 24, 0);
+        g_legacySearch = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 72, 80, 330, 28, IDC_LEGACY_SEARCH);
+        g_legacyFilter = Control(0, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 418, 80, 230, 180, IDC_LEGACY_FILTER);
+        const wchar_t* legacyFilters[] = { L"全部注册项", L"当前有效", L"已隔离", L"传统 Shell 命令", L"COM 处理器", L"只读项目", L"WinContext 添加" };
+        for (const auto* filter : legacyFilters) SendMessageW(g_legacyFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(filter));
+        SendMessageW(g_legacyFilter, CB_SETCURSEL, 0, 0);
+        g_legacyList = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 116, 450, 330, IDC_LEGACY_LIST);
+        g_legacyDetails = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 490, 116, 640, 330, IDC_LEGACY_DETAILS);
+        Control(0, L"BUTTON", L"刷新扫描", BS_PUSHBUTTON | WS_TABSTOP, 20, 456, 100, 30, IDC_LEGACY_REFRESH);
+        Control(0, L"BUTTON", L"隔离所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 132, 456, 178, 30, IDC_LEGACY_DISABLE);
+        Control(0, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 322, 456, 110, 30, IDC_LEGACY_RESTORE);
+        Control(0, L"BUTTON", L"管理员模式", BS_PUSHBUTTON | WS_TABSTOP, 444, 456, 110, 30, IDC_LEGACY_ELEVATE);
+        Control(0, L"STATIC", L"添加新的传统右键菜单项（注册在当前用户 HKCU，可随时从左侧列表隔离 / 恢复）", SS_LEFT, 20, 500, 1100, 22, 0);
+        Control(0, L"STATIC", L"菜单名称", SS_LEFT, 20, 532, 66, 24, 0);
+        g_legacyName = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 90, 528, 300, 28, IDC_LEGACY_NAME);
+        Control(0, L"STATIC", L"目标 EXE", SS_LEFT, 410, 532, 64, 24, 0);
+        g_legacyExe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 480, 528, 490, 28, IDC_LEGACY_EXE);
+        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 980, 528, 90, 28, IDC_LEGACY_BROWSE);
+        Control(0, L"STATIC", L"参数", SS_LEFT, 20, 572, 66, 24, 0);
+        g_legacyArgs = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 90, 568, 980, 28, IDC_LEGACY_ARGS);
+        Control(0, L"STATIC", L"适用范围：", SS_LEFT, 20, 610, 82, 24, 0);
+        Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 108, 610, 72, 24, IDC_LEGACY_FILES);
+        Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 190, 610, 84, 24, IDC_LEGACY_FOLDERS);
+        Control(0, L"BUTTON", L"文件夹空白处", BS_AUTOCHECKBOX | WS_TABSTOP, 284, 610, 122, 24, IDC_LEGACY_BACKGROUND);
+        Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 416, 610, 72, 24, IDC_LEGACY_DRIVES);
+        Control(0, L"BUTTON", L"添加到旧版菜单", BS_DEFPUSHBUTTON | WS_TABSTOP, 20, 650, 160, 34, IDC_LEGACY_ADD);
+        g_legacyStatus = Control(0, L"STATIC", L"切换到本页后扫描当前系统的传统菜单注册项。", SS_LEFT, 20, 704, 1100, 22, 0);
+        g_buildingLegacyPage = false;
+
         LayoutMainWindow(hwnd);
         SendMessageW(g_files, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_folders, BM_SETCHECK, BST_CHECKED, 0);
         LoadProfiles(g_items);
         RefreshList();
         if (g_selected >= 0) ShowSelected();
-        Status(L"编辑配置后点击“保存修改”。系统菜单管理支持安全隔离与恢复。");
+        SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FILES), BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FOLDERS), BM_SETCHECK, BST_CHECKED, 0);
+        ShowMainPage(false);
+        Status(L"编辑新版菜单配置后点击“保存修改”；旧版菜单请切换到上方“旧版右键菜单”页面。");
         return 0;
     }
     case WM_SIZE:
@@ -1189,6 +1332,17 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         case IDC_ABOUT: ShowAbout(); return 0;
+        case IDC_PAGE_CONFIG: ShowMainPage(false); return 0;
+        case IDC_PAGE_LEGACY: ShowMainPage(true); return 0;
+        case IDC_LEGACY_SEARCH: if (HIWORD(wp) == EN_CHANGE) UpdateLegacyList(); return 0;
+        case IDC_LEGACY_FILTER: if (HIWORD(wp) == CBN_SELCHANGE) UpdateLegacyList(); return 0;
+        case IDC_LEGACY_LIST: if (HIWORD(wp) == LBN_SELCHANGE) ShowLegacySelectionDetails(); return 0;
+        case IDC_LEGACY_REFRESH: RefreshMenuInventory(); return 0;
+        case IDC_LEGACY_DISABLE: DisableSelectedMenuEntry(); return 0;
+        case IDC_LEGACY_RESTORE: RestoreSelectedMenuEntry(); return 0;
+        case IDC_LEGACY_ELEVATE: ReopenManagerElevated(); return 0;
+        case IDC_LEGACY_BROWSE: BrowseLegacyExecutable(); return 0;
+        case IDC_LEGACY_ADD: AddLegacyMenuFromPage(); return 0;
         case IDC_BROWSE: BrowseExecutable(); return 0;
         case IDC_BROWSE_FOLDER: BrowseLockHunterFolder(); return 0;
         case IDC_ADD: AddProfile(); return 0;
