@@ -110,7 +110,7 @@ CI success proves compilation, package assembly and automated regression tests o
 
 ## Project metadata and About dialog
 
-The native manager's **关于** window displays the product name, application version, MIT license, and canonical repository URL. The **打开 GitHub 仓库** button opens:
+The native manager's **关于** window displays the product name, application version, WNCAL 1.0 license, and canonical repository URL. The **打开 GitHub 仓库** button opens:
 
     https://github.com/Otakukisaragishintaro/WinContext
 
@@ -118,4 +118,9 @@ Keep the displayed version in `src/Manager.cpp` synchronized with `Package/AppxM
 
 ## Release contents
 
-The Windows x64 ZIP includes the manager, sparse MSIX, public test certificate, install/uninstall scripts, MIT license, English README, Chinese README, and changelog. Never include a private PFX or third-party application binaries.
+The Windows x64 ZIP includes the manager, sparse MSIX, public test certificate, install/uninstall scripts, WNCAL 1.0 license, English README, Chinese README, and changelog. Never include a private PFX or third-party application binaries.
+
+
+## Source license and attribution
+
+The source and project materials use the WinContext Non-Commercial Attribution License (WNCAL) 1.0. Any permitted non-commercial reuse or redistribution must credit Otakukisaragishintaro and link to https://github.com/Otakukisaragishintaro/WinContext. Resale, paid redistribution, and commercial use require prior written permission. This is source-available software, not an OSI-approved open-source license. Include the complete LICENSE with any permitted redistribution.
