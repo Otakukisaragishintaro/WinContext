@@ -74,6 +74,46 @@ int wmain() {
     ok &= Check(!IsProfilePathSupported(extensionProfile, textFile), L"archive action rejects ordinary TXT files with default suffix rules");
     ok &= Check(MoveFileW(textFile.c_str(), testFile.c_str()) != FALSE, L"restore archive test file name");
     DeleteFileW(testFile.c_str());
+
+    // Group containers are persisted without executable paths; their leaf
+    // profiles retain their own launch targets and parent relationship.
+    wchar_t originalLocalAppData[32768]{};
+    const DWORD originalLength = GetEnvironmentVariableW(L"LOCALAPPDATA",
+        originalLocalAppData, _countof(originalLocalAppData));
+    ok &= Check(SetEnvironmentVariableW(L"LOCALAPPDATA", tempDirectory) != FALSE,
+        L"redirect profile storage to temporary directory");
+    ToolProfile groupProfile;
+    groupProfile.id = L"user-group-slot-0";
+    groupProfile.action = L"group";
+    groupProfile.name = L"Test Group";
+    groupProfile.executable.clear();
+    ToolProfile childProfile;
+    childProfile.id = L"test-child";
+    childProfile.parentId = groupProfile.id;
+    childProfile.name = L"Test Child";
+    childProfile.executable = L"C:\\Tools\\tool.exe";
+    childProfile.arguments = L"{selected}";
+    childProfile.itemTypes = ProfileFiles;
+    std::vector<ToolProfile> groupProfiles{ groupProfile, childProfile };
+    ok &= Check(SaveProfiles(groupProfiles), L"save executable-free group and child profiles");
+    std::vector<ToolProfile> loadedProfiles;
+    ok &= Check(LoadProfiles(loadedProfiles) && loadedProfiles.size() == 2,
+        L"load executable-free group and child profiles");
+    if (loadedProfiles.size() == 2) {
+        ok &= Check(loadedProfiles[0].action == L"group" && loadedProfiles[0].executable.empty(),
+            L"group container remains executable-free after loading");
+        ok &= Check(loadedProfiles[1].parentId == groupProfiles[0].id &&
+            loadedProfiles[1].executable == childProfile.executable,
+            L"group child keeps its own executable and parent link");
+    }
+    const std::wstring profilePath = GetProfileStorePath();
+    DeleteFileW(profilePath.c_str());
+    const std::wstring profileDirectory = std::wstring(tempDirectory) + L"\\WinContext";
+    RemoveDirectoryW(profileDirectory.c_str());
+    if (originalLength && originalLength < _countof(originalLocalAppData))
+        SetEnvironmentVariableW(L"LOCALAPPDATA", originalLocalAppData);
+    else
+        SetEnvironmentVariableW(L"LOCALAPPDATA", nullptr);
     if (!ok) return 1;
 
     const std::wstring root = L"Software\\Classes\\WinContext.Test";
