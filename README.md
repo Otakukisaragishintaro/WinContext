@@ -57,6 +57,7 @@ A single project-owned package signing certificate can sign successive builds of
 
 **WinContext 1.1.8.0 — Windows x64（正式发布）**
 
+- [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.8/WinContext-Windows-x64.zip)
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
