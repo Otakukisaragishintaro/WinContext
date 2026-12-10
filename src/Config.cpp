@@ -294,20 +294,21 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
             }
             if (profile.action == L"7z-test") {
                 tool = siblingTool(L"7z.exe");
-                params = L"t " + QuoteWindowsArgument(selected);
+                params = L"t -- " + QuoteWindowsArgument(selected);
             } else if (profile.action == L"7z-extract-dialog") {
-                params = L"x " + QuoteWindowsArgument(selected);
+                params = L"x -- " + QuoteWindowsArgument(selected);
             } else {
                 tool = siblingTool(L"7z.exe");
-                params = L"x " + QuoteWindowsArgument(selected);
                 if (profile.action == L"7z-extract-folder")
-                    params += L" " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem);
+                    params = L"x " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem) + L" -- " + QuoteWindowsArgument(selected);
+                else
+                    params = L"x -- " + QuoteWindowsArgument(selected);
             }
         } else if (profile.action == L"7z-add-dialog") {
             std::wstring archive = parent + L"\\";
             archive += accepted.size() == 1 ? stem : L"压缩包";
             archive += L".7z";
-            params = L"a -ad -saa " + QuoteWindowsArgument(archive) + L" --";
+            params = L"a -ad -- " + QuoteWindowsArgument(archive);
             for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
         } else if (profile.action == L"7z-add-7z" || profile.action == L"7z-add-zip") {
             const std::wstring format = profile.action == L"7z-add-zip" ? L"zip" : L"7z";
@@ -315,7 +316,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
             archive += accepted.size() == 1 ? stem : L"压缩包";
             archive += format == L"zip" ? L".zip" : L".7z";
             tool = siblingTool(L"7z.exe");
-            params = L"a -t" + format + L" " + QuoteWindowsArgument(archive);
+            params = L"a -t" + format + L" -- " + QuoteWindowsArgument(archive);
             for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
         } else {
             if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;

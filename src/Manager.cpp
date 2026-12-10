@@ -149,7 +149,7 @@ void RefreshList() {
 
 std::wstring BuiltinActionDescription(const ToolProfile& p) {
     if (p.action == L"group") return L"分组容器：不直接启动程序，子菜单由下方配置项组成。";
-    if (p.action == L"7z-add-dialog") return L"自动生成：7zG.exe a -ad -saa …（打开添加到压缩包对话框）";
+    if (p.action == L"7z-add-dialog") return L"自动生成：7zG.exe a -ad …（打开添加到压缩包对话框）";
     if (p.action == L"7z-add-7z") return L"自动生成：7z.exe a -t7z …（直接创建 7z 压缩包）";
     if (p.action == L"7z-add-zip") return L"自动生成：7z.exe a -tzip …（直接创建 ZIP 压缩包）";
     if (p.action == L"7z-extract-dialog") return L"自动生成：7zG.exe x -ad …（打开解压对话框）";
