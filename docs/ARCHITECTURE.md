@@ -44,14 +44,14 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 ## Explorer integration
 
 - Keep a single packaged IExplorerCommand COM provider.
-- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands, so built-in 7-Zip and 7-Zip ZS menus are registered as independent COM command classes/verbs; each enumerates its leaf actions directly. The general WinContext command exposes only direct, non-group profiles.
+- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands, so built-in 7-Zip and 7-Zip ZS menus are registered as independent COM command classes/verbs; each enumerates its leaf actions directly. The general WinContext command exposes only direct, non-group profiles. This one-level layout is implemented in package version 1.1.1.0.
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
 
 ## Cascading 7-Zip presets
 
-The 7-Zip and 7-Zip ZS Quick Add presets create profile groups whose actions are exposed by separate registered one-level Explorer command flyouts. This avoids the unsupported nested-subcommand shape (WinContext > 7-Zip > action). The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; runtime behavior and 7-Zip ZS switch compatibility still require Windows testing.
+The 7-Zip and 7-Zip ZS Quick Add presets create profile groups whose actions are exposed by separate registered one-level Explorer command flyouts. This avoids the unsupported nested-subcommand shape (WinContext > 7-Zip > action). The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; the 1.1.1.0 package has been installed and the extraction flow manually verified on Windows 11 26H2; remaining actions and less common 7-Zip ZS switch combinations should continue to be tested.
 
 ## GUI manager
 
@@ -176,7 +176,7 @@ Not yet implemented or not yet validated:
 - Profile import/export, a dedicated icon picker, and a full profile preview editor.
 - Complete discovery of packaged app extensions and every modern Windows 11 menu provider.
 - Bulk operations, backup cleanup UI, and a permanent-delete workflow.
-- Real Windows 11 Explorer runtime validation, upgrade testing from v0.1.x, and third-party extension compatibility testing.
+- Broader manual validation of all actions, all shell item types, upgrade paths from older prototypes, and third-party extension compatibility.
 
 The current menu inventory is deliberately limited to the registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
 
