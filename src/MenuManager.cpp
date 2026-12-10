@@ -6,6 +6,10 @@
 #include <vector>
 #include "MenuManager.h"
 
+// Read-only discovery and reversible quarantine for supported classic shell
+// registrations. Removal always snapshots the complete key before changing it;
+// unsupported registration models are intentionally left untouched.
+
 namespace {
 constexpr wchar_t kJournalName[] = L"menu-journal.ini";
 constexpr wchar_t kDisabledPrefix[] = L"__WinContextDisabled_";
