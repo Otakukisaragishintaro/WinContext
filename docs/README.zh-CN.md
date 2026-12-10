@@ -11,9 +11,9 @@
 
 用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。手动浏览选择 LockHunter 的 EXE，或使用“选目录…”指定其所在文件夹时，管理器会自动查找并识别 `LockHunter.exe`、`LockHunter64.exe` 或 `LockHunterPortable.exe`（包括便携版），预填菜单名称、`{selected}` 参数以及文件、文件夹、磁盘适用范围。
 
-## 当前正式版：1.1.9.0（Windows x64）
+## 当前正式版：1.2.0.0（Windows x64）
 
-旧版右键菜单管理页面正在独立功能分支开发，尚未包含在 1.1.9.0 发布包中。
+1.2.0.0 新增独立的旧版右键菜单管理页面，与新版菜单配置分开管理。
 
 当前版本已包含：
 - 分组容器也可以选择所属分组，支持将一个分组嵌套在另一个分组中。
@@ -28,7 +28,7 @@
 - 7-Zip / 7-Zip ZS 独立级联菜单入口（每个入口直接枚举操作项，避免 Windows 不支持的多层 IExplorerCommand 子命令）：添加到压缩包对话框、快速创建 7z / ZIP、解压文件对话框、解压到此处、解压到以压缩包命名的文件夹、测试和打开压缩包
 - 根据文件扩展名控制解压和打开操作的可见性
 
-**1.1.1.0 基线已通过 Windows x64 CI 构建、原生回归测试、MSIX 打包和签名验证，并已在 Windows 11 26H2 上完成实际安装测试。1.1.2.0 增加 LockHunter 便携版目录识别；1.1.7.0 保持 LockHunter 为独立的一级菜单命令，并新增不需要 EXE 路径的分组容器及用户自定义分组；1.1.8.0 增加安全的嵌套分组，并在 Explorer 单层菜单中按完整分组路径平铺显示；1.1.9.0 新增关于窗口和完整项目文档。嵌套分组已经过实际测试并确认正常。** 已确认 7-Zip / 7-Zip ZS 的解压操作可以正常工作。此版本通过独立的一级 Explorer 命令入口实现两个级联菜单，避免使用 Windows 资源管理器不支持的多层 IExplorerCommand 子命令。其他较少使用的操作及不同第三方 Shell 扩展组合仍建议按实际环境继续验证。
+**1.1.1.0 基线已通过 Windows x64 CI 构建、原生回归测试、MSIX 打包和签名验证，并已在 Windows 11 26H2 上完成实际安装测试。1.1.2.0 增加 LockHunter 便携版目录识别；1.1.7.0 保持 LockHunter 为独立的一级菜单命令，并新增不需要 EXE 路径的分组容器及用户自定义分组；1.1.8.0 增加安全的嵌套分组，并在 Explorer 单层菜单中按完整分组路径平铺显示；1.2.0.0 新增关于窗口和完整项目文档。嵌套分组已经过实际测试并确认正常。** 已确认 7-Zip / 7-Zip ZS 的解压操作可以正常工作。此版本通过独立的一级 Explorer 命令入口实现两个级联菜单，避免使用 Windows 资源管理器不支持的多层 IExplorerCommand 子命令。其他较少使用的操作及不同第三方 Shell 扩展组合仍建议按实际环境继续验证。
 
 ## 目标功能
 
@@ -52,7 +52,7 @@
 
 项目自己的签名证书可以用于签署本项目连续版本的 MSIX，但它不是 7-Zip、7-Zip ZS 或其他第三方程序的通用证书，也不会替第三方程序签名。
 
-## 1.1.9.0 新增与修复内容
+## 1.2.0.0 新增与修复内容
 
 - 分组容器现在可以设置所属分组，支持分组嵌套。
 - 编辑分组容器时显示当前父分组，并从候选项中排除自身和所有下级分组。
@@ -88,8 +88,8 @@
 
 ## 当前正式版本
 
-WinContext 1.1.9.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
-- [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.9/WinContext-Windows-x64.zip)
+WinContext 1.2.0.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
+- [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.2.0/WinContext-Windows-x64.zip)
 - [项目源码与问题反馈](https://github.com/Otakukisaragishintaro/WinContext)
 - 项目采用 WNCAL 1.0 非商业署名许可证，详见仓库中的 `LICENSE` 文件。任何允许的非商业再利用或再发布都必须注明原作者 **Otakukisaragishintaro** 并链接本仓库；未经事先书面许可，严禁出售、转售、收费分发、捆绑进付费产品或用于其他商业用途。该许可属于源码可见许可证，不是 OSI 认可的开源许可证。
 - 发布 ZIP 包含管理器、MSIX、公开测试证书、安装/卸载脚本、中英文说明和更新日志。
@@ -113,7 +113,7 @@ https://github.com/Otakukisaragishintaro/WinContext
 
 该版本仅用于验证原有 LockHunter 专用方案。请不要把它误认为已经支持任意程序的通用版本。
 
-## 旧版右键菜单管理（开发分支）
+## 旧版右键菜单管理（1.2.0.0 新增）
 
 开发中的第二个 GUI 页面与“新版菜单配置”分开，专门处理 Windows 传统右键菜单（通常位于“显示更多选项”中）：
 
@@ -123,7 +123,7 @@ https://github.com/Otakukisaragishintaro/WinContext
 - 对支持的注册项先备份完整子树，再隔离对应上下文注册项；可从备份恢复，避免覆盖后来重新创建的同名项。
 - 提供新增传统菜单项表单，可设置名称、EXE、参数及文件/文件夹/文件夹空白处/磁盘适用范围。新建项目写入当前用户 HKCU，并带有 WinContext 所有权标记；单项和多选模式分别写入 Shell 要求的 `MultiSelectModel`。文件夹空白处的 `{selected}` 会映射为当前目录 `%V`，不允许把空白处当作文件多选列表。
 
-成功修改注册表后会通知 Explorer 刷新。此页面只管理可识别的经典注册表菜单模型。Windows 11 新版第一层菜单、打包应用扩展、私有 COM 提供程序和系统内置 UI 不保证能通过统一接口列出；无法安全识别的条目只读，不强制删除。该功能仍需 Windows 实机测试后才能纳入正式版。
+成功修改注册表后会通知 Explorer 刷新。此页面只管理可识别的经典注册表菜单模型。Windows 11 新版第一层菜单、打包应用扩展、私有 COM 提供程序和系统内置 UI 不保证能通过统一接口列出；无法安全识别的条目只读，不强制删除。该功能已纳入 1.2.0.0 正式版。CI 已通过原生回归测试；由于不同电脑安装的第三方 Shell 扩展不同，首次使用隔离/恢复操作前仍建议先检查详情，并在实际环境中谨慎验证。
 
 ## 开发路线
 

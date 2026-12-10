@@ -41,7 +41,7 @@ enum : int {
     IDC_LEGACY_BACKGROUND = 2215, IDC_LEGACY_DRIVES = 2216, IDC_LEGACY_ADD = 2217
 };
 // Keep this display version aligned with Package/AppxManifest.xml and the Git tag.
-constexpr wchar_t kWinContextVersion[] = L"1.1.9.0";
+constexpr wchar_t kWinContextVersion[] = L"1.2.0.0";
 // Canonical public project URL used by the About window and its launch button.
 constexpr wchar_t kWinContextRepository[] = L"https://github.com/Otakukisaragishintaro/WinContext";
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{}, g_aboutWindow{};
