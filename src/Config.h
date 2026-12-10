@@ -1,3 +1,9 @@
+// WinContext source: Copyright (c) 2026 Otakukisaragishintaro.
+// Reuse is governed by the WinContext Non-Commercial Attribution License (WNCAL) 1.0.
+// Any permitted redistribution must credit Otakukisaragishintaro and link to
+// https://github.com/Otakukisaragishintaro/WinContext. Resale and commercial use
+// are prohibited without prior written permission. See the repository LICENSE.
+
 #pragma once
 // Shared profile model and configuration/launch contracts used by the manager,
 // Explorer COM provider, and native regression tests.
