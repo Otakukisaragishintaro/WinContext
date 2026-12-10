@@ -325,10 +325,13 @@ bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
 
     struct ActionPreset { const wchar_t* suffix; const wchar_t* title; const wchar_t* action; DWORD types; };
     const ActionPreset actions[] = {
-        { L"add7z", L"添加到 .7z 压缩包", L"7z-add-7z", ProfileFiles | ProfileDirectories },
-        { L"addzip", L"添加到 .zip 压缩包", L"7z-add-zip", ProfileFiles | ProfileDirectories },
+        { L"add-dialog", L"添加到压缩包…", L"7z-add-dialog", ProfileFiles | ProfileDirectories },
+        { L"add7z", L"添加到“文件名.7z”", L"7z-add-7z", ProfileFiles | ProfileDirectories },
+        { L"addzip", L"压缩为“文件名.zip”", L"7z-add-zip", ProfileFiles | ProfileDirectories },
+        { L"extract-dialog", L"解压文件…", L"7z-extract-dialog", ProfileFiles },
         { L"extract-here", L"解压到此处", L"7z-extract-here", ProfileFiles },
         { L"extract-folder", L"解压到“文件名”文件夹", L"7z-extract-folder", ProfileFiles },
+        { L"test", L"测试压缩包", L"7z-test", ProfileFiles },
         { L"open", L"打开压缩包", L"7z-open", ProfileFiles }
     };
     for (const auto& action : actions) {
