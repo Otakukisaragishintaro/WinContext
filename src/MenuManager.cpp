@@ -9,17 +9,22 @@
 #include <shlwapi.h>
 #include <objbase.h>
 #include <algorithm>
+#include <cwctype>
 #include <vector>
 #include "MenuManager.h"
 
-// Read-only discovery and reversible quarantine for supported classic shell
-// registrations. Removal always snapshots the complete key before changing it;
-// unsupported registration models are intentionally left untouched.
+// Discovery is limited to known classic Windows registry registration families.
+// Each view and hive is enumerated independently. Mutations only touch a single
+// context-specific registration key after a complete backup has been verified.
 
 namespace {
 constexpr wchar_t kJournalName[] = L"menu-journal.ini";
 constexpr wchar_t kDisabledPrefix[] = L"__WinContextDisabled_";
-constexpr size_t kMaxEntries = 500;
+constexpr wchar_t kManagedPrefix[] = L"WinContextLegacy.";
+constexpr wchar_t kOwnerValue[] = L"WinContextOwner";
+constexpr wchar_t kOwnerId[] = L"Otakukisaragishintaro/WinContext";
+constexpr size_t kMaxEntries = 20000;
+constexpr DWORD kDefaultRegistryView = KEY_WOW64_64KEY;
 
 struct JournalRecord {
     std::wstring hive;
@@ -29,6 +34,7 @@ struct JournalRecord {
     std::wstring display;
     std::wstring context;
     std::wstring backup;
+    DWORD registryView = kDefaultRegistryView;
     bool restored = false;
 };
 
@@ -36,15 +42,19 @@ HKEY GetHive(const std::wstring& hive) {
     return hive == L"HKLM" ? HKEY_LOCAL_MACHINE : HKEY_CURRENT_USER;
 }
 
+REGSAM ViewFlag(DWORD view) {
+    return static_cast<REGSAM>(view == KEY_WOW64_32KEY ? KEY_WOW64_32KEY : KEY_WOW64_64KEY);
+}
+
 std::wstring GetJournalPath() {
     wchar_t local[32768]{};
-    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, _countof(local));
+    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, _countof(local));
     if (!n || n >= _countof(local)) return {};
     return std::wstring(local) + L"\\WinContext\\" + kJournalName;
 }
 
-std::wstring ReadIni(const wchar_t* section, const wchar_t* key, const wchar_t* fallback,
-    const std::wstring& path) {
+std::wstring ReadIni(const wchar_t* section, const wchar_t* key,
+    const wchar_t* fallback, const std::wstring& path) {
     wchar_t value[8192]{};
     GetPrivateProfileStringW(section, key, fallback, value, _countof(value), path.c_str());
     return value;
@@ -66,6 +76,8 @@ std::vector<JournalRecord> LoadJournal() {
         r.display = ReadIni(section.c_str(), L"Display", L"", path);
         r.context = ReadIni(section.c_str(), L"Context", L"", path);
         r.backup = ReadIni(section.c_str(), L"Backup", L"", path);
+        r.registryView = GetPrivateProfileIntW(section.c_str(), L"View", 64, path.c_str()) == 32
+            ? KEY_WOW64_32KEY : KEY_WOW64_64KEY;
         r.restored = GetPrivateProfileIntW(section.c_str(), L"Restored", 0, path.c_str()) != 0;
         if (!r.hive.empty() && !r.parent.empty() && !r.original.empty() && !r.disabled.empty())
             records.push_back(std::move(r));
@@ -87,45 +99,59 @@ bool SaveJournal(const std::vector<JournalRecord>& records) {
     if (!CreateDirectoryW(directory.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     const std::wstring temp = path + L".tmp";
     DeleteFileW(temp.c_str());
-    bool ok = WritePrivateProfileStringW(L"Journal", L"Count", std::to_wstring(compact.size()).c_str(), temp.c_str()) != FALSE;
+    bool ok = WritePrivateProfileStringW(L"Journal", L"Count",
+        std::to_wstring(compact.size()).c_str(), temp.c_str()) != FALSE;
     for (size_t i = 0; i < compact.size(); ++i) {
         const std::wstring section = L"Entry" + std::to_wstring(i);
         const auto& r = compact[i];
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Hive", r.hive.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Parent", r.parent.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Original", r.original.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Disabled", r.disabled.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Display", r.display.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Context", r.context.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Backup", r.backup.c_str(), temp.c_str()) != FALSE) && ok;
-        ok = (WritePrivateProfileStringW(section.c_str(), L"Restored", r.restored ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
+        auto put = [&](const wchar_t* key, const std::wstring& value) {
+            ok = (WritePrivateProfileStringW(section.c_str(), key, value.c_str(), temp.c_str()) != FALSE) && ok;
+        };
+        put(L"Hive", r.hive);
+        put(L"Parent", r.parent);
+        put(L"Original", r.original);
+        put(L"Disabled", r.disabled);
+        put(L"Display", r.display);
+        put(L"Context", r.context);
+        put(L"Backup", r.backup);
+        put(L"View", r.registryView == KEY_WOW64_32KEY ? L"32" : L"64");
+        put(L"Restored", r.restored ? L"1" : L"0");
     }
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
     if (!ok) {
         DeleteFileW(temp.c_str());
         return false;
     }
-    return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+    return MoveFileExW(temp.c_str(), path.c_str(),
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+}
+
+bool EndsWithInsensitive(const std::wstring& value, const wchar_t* suffix) {
+    const size_t n = wcslen(suffix);
+    return value.size() >= n && _wcsicmp(value.c_str() + value.size() - n, suffix) == 0;
 }
 
 bool IsAllowedParent(const std::wstring& parent) {
-    return parent.rfind(L"Software\\Classes\\", 0) == 0 &&
-        parent.find(L"..") == std::wstring::npos;
+    if (parent.rfind(L"Software\\Classes\\", 0) != 0 ||
+        parent.find(L"..") != std::wstring::npos ||
+        parent.find_first_of(L"/") != std::wstring::npos) return false;
+    return EndsWithInsensitive(parent, L"\\shell") ||
+        EndsWithInsensitive(parent, L"\\shellex\\ContextMenuHandlers");
 }
 
 bool IsProtectedVerb(const std::wstring& name) {
     static const wchar_t* protectedNames[] = {
         L"open", L"opennew", L"explore", L"find", L"print", L"runas",
-        L"edit", L"properties", L"preview", L"play", L"openas", L"openwith", L"paste",
-        L"copy", L"cut", L"delete", L"rename", L"share", L"sendto", L"new", L"restore",
-        L"pin", L"unpin"
+        L"edit", L"properties", L"preview", L"play", L"openas", L"openwith",
+        L"paste", L"copy", L"cut", L"delete", L"rename", L"share",
+        L"sendto", L"new", L"restore", L"pin", L"unpin"
     };
     for (const auto* value : protectedNames)
         if (_wcsicmp(name.c_str(), value) == 0) return true;
     return false;
 }
 
-std::wstring NewGuidName() {
+std::wstring NewGuidToken() {
     GUID guid{};
     if (FAILED(CoCreateGuid(&guid))) return {};
     wchar_t value[64]{};
@@ -135,45 +161,56 @@ std::wstring NewGuidName() {
         if (ch == L'{' || ch == L'}' || ch == L'-') continue;
         result += ch;
     }
-    return std::wstring(kDisabledPrefix) + result;
+    return result;
+}
+
+std::wstring NewDisabledName() {
+    const auto token = NewGuidToken();
+    return token.empty() ? std::wstring{} : std::wstring(kDisabledPrefix) + token;
 }
 
 std::wstring MakeBackupKey(const std::wstring& disabledName) {
-    return L"Software\\WinContext\\RegistryBackups\\" + disabledName.substr(wcslen(kDisabledPrefix));
+    return L"Software\\WinContext\\RegistryBackups\\" +
+        disabledName.substr(wcslen(kDisabledPrefix));
 }
 
-bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstring& keyName,
-    const std::wstring& backupPath, DWORD* errorCode) {
+bool CreateRegistryBackup(HKEY hive, const std::wstring& parent,
+    const std::wstring& keyName, const std::wstring& backupPath,
+    DWORD registryView, DWORD* errorCode) {
     if (errorCode) *errorCode = ERROR_SUCCESS;
     HKEY source{}, software{}, app{}, backupRoot{}, destination{};
     LONG result = RegOpenKeyExW(hive, (parent + L"\\" + keyName).c_str(), 0,
-        KEY_READ | KEY_WOW64_64KEY, &source);
-    if (result != ERROR_SUCCESS) { if (errorCode) *errorCode = result; return false; }
+        KEY_READ | ViewFlag(registryView), &source);
+    if (result != ERROR_SUCCESS) {
+        if (errorCode) *errorCode = result;
+        return false;
+    }
 
     result = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software", 0,
         KEY_READ | KEY_WRITE | KEY_WOW64_64KEY, &software);
     if (result == ERROR_SUCCESS)
-        result = RegCreateKeyExW(software, L"WinContext", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &app, nullptr);
+        result = RegCreateKeyExW(software, L"WinContext", 0, nullptr,
+            REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS | KEY_WOW64_64KEY,
+            nullptr, &app, nullptr);
     if (result == ERROR_SUCCESS)
-        result = RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &backupRoot, nullptr);
+        result = RegCreateKeyExW(app, L"RegistryBackups", 0, nullptr,
+            REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS | KEY_WOW64_64KEY,
+            nullptr, &backupRoot, nullptr);
     if (result == ERROR_SUCCESS) {
         const size_t separator = backupPath.find_last_of(L"\\");
-        const std::wstring backupName = separator == std::wstring::npos ? backupPath : backupPath.substr(separator + 1);
-        result = RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-            KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &destination, nullptr);
+        const std::wstring backupName = separator == std::wstring::npos
+            ? backupPath : backupPath.substr(separator + 1);
+        result = RegCreateKeyExW(backupRoot, backupName.c_str(), 0, nullptr,
+            REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS | KEY_WOW64_64KEY,
+            nullptr, &destination, nullptr);
     }
-
-    if (result == ERROR_SUCCESS)
-        result = RegCopyTreeW(source, nullptr, destination);
+    if (result == ERROR_SUCCESS) result = RegCopyTreeW(source, nullptr, destination);
 
     if (destination) RegCloseKey(destination);
     if (backupRoot) RegCloseKey(backupRoot);
     if (app) RegCloseKey(app);
     if (software) RegCloseKey(software);
     RegCloseKey(source);
-
     if (result != ERROR_SUCCESS) {
         if (errorCode) *errorCode = result;
         RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
@@ -182,103 +219,172 @@ bool CreateRegistryBackup(HKEY hive, const std::wstring& parent, const std::wstr
     return true;
 }
 
-void ReadStringValue(HKEY key, const wchar_t* valueName, wchar_t* buffer, DWORD chars) {
-    DWORD bytes = chars * sizeof(wchar_t);
-    DWORD type = 0;
-    RegQueryValueExW(key, valueName, nullptr, &type, reinterpret_cast<BYTE*>(buffer), &bytes);
-    buffer[chars - 1] = L'\0';
+std::wstring ReadStringValue(HKEY key, const wchar_t* valueName) {
+    DWORD type = 0, bytes = 0;
+    if (RegQueryValueExW(key, valueName, nullptr, &type, nullptr, &bytes) != ERROR_SUCCESS ||
+        bytes < sizeof(wchar_t) || bytes > 64 * 1024 ||
+        (type != REG_SZ && type != REG_EXPAND_SZ)) return {};
+    std::vector<wchar_t> buffer(bytes / sizeof(wchar_t) + 1, L'\0');
+    if (RegQueryValueExW(key, valueName, nullptr, &type,
+        reinterpret_cast<BYTE*>(buffer.data()), &bytes) != ERROR_SUCCESS) return {};
+    buffer.back() = L'\0';
+    return buffer.data();
+}
+
+void WriteStringValue(HKEY key, const wchar_t* name, const std::wstring& value, LONG& result) {
+    if (result != ERROR_SUCCESS) return;
+    result = RegSetValueExW(key, name, 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(value.c_str()),
+        static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
+}
+
+void AppendUnique(std::vector<MenuEntry>& entries, MenuEntry&& entry) {
+    const auto duplicate = std::find_if(entries.begin(), entries.end(), [&](const MenuEntry& current) {
+        return current.hive == entry.hive && current.registryView == entry.registryView &&
+            current.parentPath == entry.parentPath && current.keyName == entry.keyName;
+    });
+    if (duplicate == entries.end()) {
+        if (entries.size() < kMaxEntries) entries.push_back(std::move(entry));
+    }
 }
 
 void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
-    const wchar_t* context, std::vector<MenuEntry>& entries) {
-    if (entries.size() >= kMaxEntries) return;
+    const wchar_t* context, DWORD registryView, std::vector<MenuEntry>& entries,
+    MenuInventorySummary* summary) {
+    if (entries.size() >= kMaxEntries) {
+        if (summary) summary->truncated = true;
+        return;
+    }
     HKEY parent{};
-    if (RegOpenKeyExW(hive, parentPath, 0, KEY_READ | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) return;
-    for (DWORD index = 0; index < 512 && entries.size() < kMaxEntries; ++index) {
+    if (RegOpenKeyExW(hive, parentPath, 0, KEY_READ | ViewFlag(registryView), &parent) != ERROR_SUCCESS) return;
+    for (DWORD index = 0; entries.size() < kMaxEntries; ++index) {
         wchar_t keyName[512]{};
         DWORD length = _countof(keyName);
-        const LONG result = RegEnumKeyExW(parent, index, keyName, &length, nullptr, nullptr, nullptr, nullptr);
+        const LONG result = RegEnumKeyExW(parent, index, keyName, &length,
+            nullptr, nullptr, nullptr, nullptr);
         if (result == ERROR_NO_MORE_ITEMS) break;
         if (result != ERROR_SUCCESS) continue;
         if (wcsncmp(keyName, kDisabledPrefix, wcslen(kDisabledPrefix)) == 0) continue;
 
         HKEY child{};
-        if (RegOpenKeyExW(parent, keyName, 0, KEY_READ | KEY_WOW64_64KEY, &child) != ERROR_SUCCESS) continue;
-        wchar_t display[1024]{};
-        ReadStringValue(child, nullptr, display, _countof(display));
-        if (!display[0]) ReadStringValue(child, L"MUIVerb", display, _countof(display));
+        if (RegOpenKeyExW(parent, keyName, 0, KEY_READ | ViewFlag(registryView), &child) != ERROR_SUCCESS) continue;
         MenuEntry entry;
         entry.hive = hiveName;
         entry.parentPath = parentPath;
         entry.keyName = keyName;
         entry.originalKeyName = keyName;
-        entry.displayName = display[0] ? display : keyName;
+        entry.displayName = ReadStringValue(child, nullptr);
+        if (entry.displayName.empty()) entry.displayName = ReadStringValue(child, L"MUIVerb");
+        if (entry.displayName.empty()) entry.displayName = keyName;
         entry.context = context;
+        entry.registryView = registryView;
+        entry.icon = ReadStringValue(child, L"Icon");
+        entry.managedByWinContext = ReadStringValue(child, kOwnerValue) == kOwnerId;
 
         HKEY commandKey{};
-        if (RegOpenKeyExW(child, L"command", 0, KEY_READ | KEY_WOW64_64KEY, &commandKey) == ERROR_SUCCESS) {
-            wchar_t command[2048]{};
-            ReadStringValue(commandKey, nullptr, command, _countof(command));
-            entry.command = command;
+        if (RegOpenKeyExW(child, L"command", 0, KEY_READ | ViewFlag(registryView), &commandKey) == ERROR_SUCCESS) {
+            entry.command = ReadStringValue(commandKey, nullptr);
             RegCloseKey(commandKey);
-        } else {
-            wchar_t handler[512]{};
-            ReadStringValue(child, nullptr, handler, _countof(handler));
-            entry.command = handler;
         }
+        if (entry.command.empty()) entry.command = ReadStringValue(child, nullptr);
+
         const wchar_t* handlerValues[] = {
-            L"ExplorerCommandHandler", L"DelegateExecute", L"ExtendedSubCommandsKey", L"CommandStateHandler"
+            L"ExplorerCommandHandler", L"DelegateExecute",
+            L"ExtendedSubCommandsKey", L"CommandStateHandler"
         };
+        bool hasExplorerHandler = false, hasCascade = false;
         for (const auto* valueName : handlerValues) {
-            wchar_t value[512]{};
-            ReadStringValue(child, valueName, value, _countof(value));
-            if (value[0]) {
-                if (!entry.command.empty()) entry.command += L" | ";
-                entry.command += valueName;
-                entry.command += L"=";
-                entry.command += value;
-            }
+            const auto value = ReadStringValue(child, valueName);
+            if (value.empty()) continue;
+            if (_wcsicmp(valueName, L"ExtendedSubCommandsKey") == 0) hasCascade = true;
+            if (_wcsicmp(valueName, L"ExplorerCommandHandler") == 0 ||
+                _wcsicmp(valueName, L"DelegateExecute") == 0) hasExplorerHandler = true;
+            if (!entry.command.empty()) entry.command += L" | ";
+            entry.command += valueName;
+            entry.command += L"=";
+            entry.command += value;
         }
-        entries.push_back(std::move(entry));
+
+        const std::wstring parent(parentPath);
+        if (parent.find(L"\\ContextMenuHandlers") != std::wstring::npos) {
+            entry.registryType = L"经典 COM 右键处理器";
+        } else if (hasCascade) {
+            entry.registryType = L"传统级联菜单";
+        } else if (hasExplorerHandler) {
+            entry.registryType = L"Explorer 命令处理器";
+        } else if (!entry.command.empty()) {
+            entry.registryType = L"传统 Shell 命令";
+        } else {
+            entry.registryType = L"未知 Shell 注册项";
+            entry.canDisable = false;
+        }
         RegCloseKey(child);
+        AppendUnique(entries, std::move(entry));
     }
+    if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
     RegCloseKey(parent);
 }
 
-void ScanExtensionKeys(HKEY hive, const wchar_t* hiveName, std::vector<MenuEntry>& entries) {
+void ScanExtensionKeys(HKEY hive, const wchar_t* hiveName, DWORD view,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
     HKEY classes{};
-    if (RegOpenKeyExW(hive, L"Software\\Classes", 0, KEY_READ | KEY_WOW64_64KEY, &classes) != ERROR_SUCCESS) return;
-    for (DWORD i = 0; i < 4096 && entries.size() < kMaxEntries; ++i) {
-        wchar_t name[256]{};
+    if (RegOpenKeyExW(hive, L"Software\\Classes", 0, KEY_READ | ViewFlag(view), &classes) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; entries.size() < kMaxEntries; ++i) {
+        wchar_t name[512]{};
         DWORD length = _countof(name);
-        const LONG result = RegEnumKeyExW(classes, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        const LONG result = RegEnumKeyExW(classes, i, name, &length,
+            nullptr, nullptr, nullptr, nullptr);
         if (result == ERROR_NO_MORE_ITEMS) break;
         if (result != ERROR_SUCCESS || name[0] != L'.') continue;
         const std::wstring base = L"Software\\Classes\\" + std::wstring(name);
         const std::wstring shell = base + L"\\shell";
         const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
-        ScanKey(hive, hiveName, shell.c_str(), L"按文件扩展名", entries);
-        ScanKey(hive, hiveName, handlers.c_str(), L"扩展名 COM 处理器", entries);
+        ScanKey(hive, hiveName, shell.c_str(), L"文件扩展名", view, entries, summary);
+        ScanKey(hive, hiveName, handlers.c_str(), L"扩展名 COM 处理器", view, entries, summary);
     }
+    if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
     RegCloseKey(classes);
 }
 
-void ScanSystemFileAssociationMenus(HKEY hive, const wchar_t* hiveName, std::vector<MenuEntry>& entries) {
+void ScanSystemFileAssociationMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
     HKEY root{};
     if (RegOpenKeyExW(hive, L"Software\\Classes\\SystemFileAssociations", 0,
-        KEY_READ | KEY_WOW64_64KEY, &root) != ERROR_SUCCESS) return;
-    for (DWORD i = 0; i < 2048 && entries.size() < kMaxEntries; ++i) {
-        wchar_t name[256]{};
+        KEY_READ | ViewFlag(view), &root) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; entries.size() < kMaxEntries; ++i) {
+        wchar_t name[512]{};
         DWORD length = _countof(name);
-        const LONG result = RegEnumKeyExW(root, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        const LONG result = RegEnumKeyExW(root, i, name, &length,
+            nullptr, nullptr, nullptr, nullptr);
         if (result == ERROR_NO_MORE_ITEMS) break;
         if (result != ERROR_SUCCESS) continue;
         const std::wstring base = L"Software\\Classes\\SystemFileAssociations\\" + std::wstring(name);
         const std::wstring shell = base + L"\\shell";
         const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
-        ScanKey(hive, hiveName, shell.c_str(), L"系统文件类型", entries);
-        ScanKey(hive, hiveName, handlers.c_str(), L"系统文件类型 COM 处理器", entries);
+        ScanKey(hive, hiveName, shell.c_str(), L"系统文件类型", view, entries, summary);
+        ScanKey(hive, hiveName, handlers.c_str(), L"系统文件类型 COM 处理器", view, entries, summary);
     }
+    if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
+    RegCloseKey(root);
+}
+
+void ScanApplicationMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
+    HKEY root{};
+    if (RegOpenKeyExW(hive, L"Software\\Classes\\Applications", 0,
+        KEY_READ | ViewFlag(view), &root) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; entries.size() < kMaxEntries; ++i) {
+        wchar_t name[512]{};
+        DWORD length = _countof(name);
+        const LONG result = RegEnumKeyExW(root, i, name, &length,
+            nullptr, nullptr, nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) break;
+        if (result != ERROR_SUCCESS) continue;
+        const std::wstring base = L"Software\\Classes\\Applications\\" + std::wstring(name);
+        const std::wstring shell = base + L"\\shell";
+        ScanKey(hive, hiveName, shell.c_str(), L"应用程序关联菜单", view, entries, summary);
+    }
+    if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
     RegCloseKey(root);
 }
 
@@ -292,52 +398,121 @@ void AppendDisabled(std::vector<MenuEntry>& entries) {
         e.originalKeyName = r.original;
         e.displayName = r.display;
         e.context = r.context;
+        e.registryType = L"已隔离（备份可恢复）";
         e.backupKey = r.backup;
+        e.registryView = r.registryView;
         e.disabled = true;
+        e.canDisable = false;
         entries.push_back(std::move(e));
     }
 }
+
+std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, std::wstring& error) {
+    if (spec.arguments.find(L'\r') != std::wstring::npos ||
+        spec.arguments.find(L'\n') != std::wstring::npos ||
+        spec.arguments.find(L'%') != std::wstring::npos) {
+        error = L"旧版菜单参数不能包含换行符或原始 % 宏。请使用 {selected} 或 {selected_list}。";
+        return {};
+    }
+    if (spec.arguments.find(L"{selected}") == std::wstring::npos &&
+        spec.arguments.find(L"{selected_list}") == std::wstring::npos) {
+        error = L"参数模板必须包含 {selected} 或 {selected_list}，否则无法把选中的文件传给程序。";
+        return {};
+    }
+    std::wstring args = spec.arguments;
+    size_t pos = 0;
+    while ((pos = args.find(L"{selected}", pos)) != std::wstring::npos) {
+        args.replace(pos, 10, L"\"%1\"");
+        pos += 5;
+    }
+    pos = 0;
+    while ((pos = args.find(L"{selected_list}", pos)) != std::wstring::npos) {
+        args.replace(pos, 15, L"%*");
+        pos += 2;
+    }
+    if (args.find(L'{') != std::wstring::npos || args.find(L'}') != std::wstring::npos) {
+        error = L"参数模板包含未知变量。仅支持 {selected} 和 {selected_list}。";
+        return {};
+    }
+    return L"\"" + spec.executable + L"\"" + (args.empty() ? L"" : L" " + args);
 }
 
-bool EnumerateMenuEntries(std::vector<MenuEntry>& entries) {
-    entries.clear();
-    const wchar_t* roots[] = {
-        L"Software\\Classes\\*\\shell",
-        L"Software\\Classes\\AllFilesystemObjects\\shell",
-        L"Software\\Classes\\Directory\\shell",
-        L"Software\\Classes\\Directory\\Background\\shell",
-        L"Software\\Classes\\Drive\\shell",
-        L"Software\\Classes\\Folder\\shell",
-        L"Software\\Classes\\DesktopBackground\\shell",
-        L"Software\\Classes\\*\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers",
-        L"Software\\Classes\\DesktopBackground\\shellex\\ContextMenuHandlers"
-    };
-    const wchar_t* contexts[] = {
-        L"所有文件", L"文件/文件夹", L"文件夹", L"文件夹空白处", L"磁盘",
-        L"文件夹对象", L"桌面空白处", L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器",
-        L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器", L"COM 扩展处理器"
-    };
-    for (size_t i = 0; i < _countof(roots); ++i) {
-        ScanKey(HKEY_CURRENT_USER, L"HKCU", roots[i], contexts[i], entries);
-        ScanKey(HKEY_LOCAL_MACHINE, L"HKLM", roots[i], contexts[i], entries);
+bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& keyName,
+    const LegacyMenuSpec& spec, const std::wstring& command, std::wstring& error) {
+    const std::wstring fullPath = parentPath + L"\\" + keyName;
+    HKEY entry{}, commandKey{};
+    LONG result = RegCreateKeyExW(HKEY_CURRENT_USER, fullPath.c_str(), 0, nullptr,
+        REG_OPTION_NON_VOLATILE, KEY_CREATE_SUB_KEY | KEY_SET_VALUE | KEY_WOW64_64KEY,
+        nullptr, &entry, nullptr);
+    if (result == ERROR_SUCCESS) {
+        WriteStringValue(entry, nullptr, spec.name, result);
+        WriteStringValue(entry, L"MUIVerb", spec.name, result);
+        WriteStringValue(entry, L"Icon", spec.executable, result);
+        WriteStringValue(entry, kOwnerValue, kOwnerId, result);
+        if (result == ERROR_SUCCESS) {
+            result = RegCreateKeyExW(entry, L"command", 0, nullptr, REG_OPTION_NON_VOLATILE,
+                KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &commandKey, nullptr);
+            if (result == ERROR_SUCCESS) WriteStringValue(commandKey, nullptr, command, result);
+        }
     }
-    ScanExtensionKeys(HKEY_CURRENT_USER, L"HKCU", entries);
-    ScanExtensionKeys(HKEY_LOCAL_MACHINE, L"HKLM", entries);
-    ScanSystemFileAssociationMenus(HKEY_CURRENT_USER, L"HKCU", entries);
-    ScanSystemFileAssociationMenus(HKEY_LOCAL_MACHINE, L"HKLM", entries);
+    if (commandKey) RegCloseKey(commandKey);
+    if (entry) RegCloseKey(entry);
+    if (result != ERROR_SUCCESS) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, fullPath.c_str());
+        error = L"创建旧版右键菜单注册项失败，错误代码：" + std::to_wstring(result);
+        return false;
+    }
+    return true;
+}
+}
+
+bool EnumerateMenuEntries(std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
+    entries.clear();
+    if (summary) *summary = {};
+    const struct Root {
+        const wchar_t* path;
+        const wchar_t* context;
+    } roots[] = {
+        { L"Software\\Classes\\*\\shell", L"所有文件" },
+        { L"Software\\Classes\\AllFilesystemObjects\\shell", L"文件/文件夹" },
+        { L"Software\\Classes\\Directory\\shell", L"文件夹" },
+        { L"Software\\Classes\\Directory\\Background\\shell", L"文件夹空白处" },
+        { L"Software\\Classes\\Drive\\shell", L"磁盘" },
+        { L"Software\\Classes\\Folder\\shell", L"文件夹对象" },
+        { L"Software\\Classes\\DesktopBackground\\shell", L"桌面空白处" },
+        { L"Software\\Classes\\*\\shellex\\ContextMenuHandlers", L"所有文件 COM 处理器" },
+        { L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers", L"文件/文件夹 COM 处理器" },
+        { L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers", L"文件夹 COM 处理器" },
+        { L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers", L"磁盘 COM 处理器" },
+        { L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers", L"文件夹背景 COM 处理器" },
+        { L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers", L"文件夹对象 COM 处理器" },
+        { L"Software\\Classes\\DesktopBackground\\shellex\\ContextMenuHandlers", L"桌面 COM 处理器" }
+    };
+    const struct Hive { HKEY handle; const wchar_t* name; } hives[] = {
+        { HKEY_CURRENT_USER, L"HKCU" }, { HKEY_LOCAL_MACHINE, L"HKLM" }
+    };
+    const DWORD views[] = { KEY_WOW64_64KEY, KEY_WOW64_32KEY };
+    for (const auto& view : views) {
+        for (const auto& hive : hives) {
+            for (const auto& root : roots) {
+                ScanKey(hive.handle, hive.name, root.path, root.context, view, entries, summary);
+                if (entries.size() >= kMaxEntries) break;
+            }
+            if (entries.size() < kMaxEntries) ScanExtensionKeys(hive.handle, hive.name, view, entries, summary);
+            if (entries.size() < kMaxEntries) ScanSystemFileAssociationMenus(hive.handle, hive.name, view, entries, summary);
+            if (entries.size() < kMaxEntries) ScanApplicationMenus(hive.handle, hive.name, view, entries, summary);
+        }
+    }
+    if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
     AppendDisabled(entries);
+    if (summary) summary->entryCount = entries.size();
     return true;
 }
 
 bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& error) {
     error.clear();
     if (!IsAllowedParent(entry.parentPath) || entry.keyName.empty() ||
-        (!entry.disabled && entry.keyName.find(L'\\') != std::wstring::npos)) {
+        entry.keyName.find_first_of(L"\\/") != std::wstring::npos) {
         error = L"该注册位置不在 WinContext 允许管理的范围内。";
         return false;
     }
@@ -347,17 +522,19 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     }
     if (entry.disabled &&
         (entry.originalKeyName.empty() ||
-         entry.originalKeyName.find(L'\\') != std::wstring::npos ||
-         entry.originalKeyName.find(L'/') != std::wstring::npos ||
+         entry.originalKeyName.find_first_of(L"\\/") != std::wstring::npos ||
          entry.backupKey.rfind(L"Software\\WinContext\\RegistryBackups\\", 0) != 0 ||
          entry.backupKey.find(L"..") != std::wstring::npos)) {
         error = L"隔离记录或备份路径无效，已拒绝恢复。";
         return false;
     }
+
     HKEY hive = GetHive(entry.hive);
+    const REGSAM view = ViewFlag(entry.registryView);
     HKEY parent{};
-    if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0, KEY_READ | KEY_WRITE | DELETE | KEY_WOW64_64KEY, &parent) != ERROR_SUCCESS) {
-        error = L"没有权限修改该注册表位置。HKLM 项目需要以管理员身份重新打开 WinContext. [PARENT_OPEN_FAILED]";
+    if (RegOpenKeyExW(hive, entry.parentPath.c_str(), 0,
+        KEY_READ | KEY_WRITE | DELETE | view, &parent) != ERROR_SUCCESS) {
+        error = L"没有权限修改该注册表位置。HKLM 项目需要以管理员身份重新打开 WinContext。";
         return false;
     }
 
@@ -368,16 +545,19 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
             return false;
         }
         HKEY existing{};
-        if (RegOpenKeyExW(parent, entry.originalKeyName.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &existing) == ERROR_SUCCESS) {
+        if (RegOpenKeyExW(parent, entry.originalKeyName.c_str(), 0, KEY_READ | view, &existing) == ERROR_SUCCESS) {
             RegCloseKey(existing);
             RegCloseKey(parent);
             error = L"原始菜单项名称已被其他程序重新创建。为避免覆盖，WinContext 没有恢复。";
             return false;
         }
+
         HKEY backup{}, destination{};
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, entry.backupKey.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &backup) != ERROR_SUCCESS ||
-            RegCreateKeyExW(parent, entry.originalKeyName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-                KEY_ALL_ACCESS | KEY_WOW64_64KEY, nullptr, &destination, nullptr) != ERROR_SUCCESS) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, entry.backupKey.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &backup) != ERROR_SUCCESS ||
+            RegCreateKeyExW(parent, entry.originalKeyName.c_str(), 0, nullptr,
+                REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS | view,
+                nullptr, &destination, nullptr) != ERROR_SUCCESS) {
             if (backup) RegCloseKey(backup);
             RegCloseKey(parent);
             error = L"找不到备份快照，或无法创建原始菜单注册项。";
@@ -396,7 +576,8 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         auto records = LoadJournal();
         bool found = false;
         for (auto& r : records) {
-            if (r.hive == entry.hive && r.parent == entry.parentPath && r.disabled == entry.keyName && !r.restored) {
+            if (r.hive == entry.hive && r.parent == entry.parentPath &&
+                r.disabled == entry.keyName && r.registryView == entry.registryView && !r.restored) {
                 r.restored = true;
                 found = true;
                 break;
@@ -412,13 +593,13 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         return true;
     }
 
-    if (entry.disabled || IsProtectedVerb(entry.keyName)) {
+    if (!entry.canDisable || entry.disabled || IsProtectedVerb(entry.keyName)) {
         RegCloseKey(parent);
-        error = L"该项目已禁用，或属于 Windows 常用默认动词，WinContext 不会修改它。";
+        error = L"该项目属于只读类型、已经禁用，或属于 Windows 常用默认动词；WinContext 不会修改它。";
         return false;
     }
 
-    const std::wstring disabledName = NewGuidName();
+    const std::wstring disabledName = NewDisabledName();
     if (disabledName.empty()) {
         RegCloseKey(parent);
         error = L"无法生成安全的隔离标识。";
@@ -426,19 +607,18 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     }
     const std::wstring backupPath = MakeBackupKey(disabledName);
     DWORD backupError = ERROR_SUCCESS;
-    if (!CreateRegistryBackup(hive, entry.parentPath, entry.keyName, backupPath, &backupError)) {
+    if (!CreateRegistryBackup(hive, entry.parentPath, entry.keyName,
+        backupPath, entry.registryView, &backupError)) {
         RegCloseKey(parent);
-        error = L"无法创建注册表备份快照，操作已取消. [BACKUP_CREATE_FAILED code=" +
-            std::to_wstring(backupError) + L"]";
+        error = L"无法创建注册表备份快照，操作已取消。错误代码：" + std::to_wstring(backupError);
         return false;
     }
 
     const LONG deleteResult = RegDeleteTreeW(parent, entry.keyName.c_str());
     if (deleteResult != ERROR_SUCCESS) {
         RegCloseKey(parent);
-        // Keep the snapshot even when the active registration could not be removed.
         error = deleteResult == ERROR_ACCESS_DENIED
-            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext. [REGISTRY_DELETE_FAILED]"
+            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
             : L"无法从活动菜单注册位置移除该项目；未完成更改。";
         return false;
     }
@@ -452,22 +632,83 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     record.display = entry.displayName;
     record.context = entry.context;
     record.backup = backupPath;
+    record.registryView = entry.registryView;
     records.push_back(std::move(record));
     if (!SaveJournal(records)) {
         HKEY backup{}, destination{};
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, backupPath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS &&
-            RegCreateKeyExW(parent, entry.keyName.c_str(), 0, nullptr, REG_OPTION_NON_VOLATILE,
-                KEY_WRITE | KEY_WOW64_64KEY, nullptr, &destination, nullptr) == ERROR_SUCCESS) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, backupPath.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS &&
+            RegCreateKeyExW(parent, entry.keyName.c_str(), 0, nullptr,
+                REG_OPTION_NON_VOLATILE, KEY_WRITE | view,
+                nullptr, &destination, nullptr) == ERROR_SUCCESS) {
             RegCopyTreeW(backup, nullptr, destination);
             RegCloseKey(destination);
             RegCloseKey(backup);
-        } else {
-            if (backup) RegCloseKey(backup);
+        } else if (backup) {
+            RegCloseKey(backup);
         }
         RegCloseKey(parent);
-        error = L"操作记录写入失败，已尝试从备份恢复原始菜单项. [JOURNAL_SAVE_FAILED]";
+        error = L"操作记录写入失败，已尝试从备份恢复原始菜单项。";
         return false;
     }
     RegCloseKey(parent);
     return true;
+}
+
+bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
+    std::vector<MenuEntry>& createdEntries, std::wstring& error) {
+    createdEntries.clear();
+    error.clear();
+    if (spec.name.empty() || spec.name.size() > 240 ||
+        spec.executable.empty() || !PathFileExistsW(spec.executable.c_str()) ||
+        (spec.itemScopes & 0x0F) == 0 || (spec.itemScopes & ~0x0F) != 0) {
+        error = L"请填写菜单名称、有效的 EXE 路径，并至少选择一种适用范围。";
+        return false;
+    }
+    const std::wstring command = BuildLegacyCommand(spec, error);
+    if (command.empty()) return false;
+
+    const std::wstring keyName = std::wstring(kManagedPrefix) + NewGuidToken();
+    if (keyName == kManagedPrefix) {
+        error = L"无法生成唯一的菜单注册标识。";
+        return false;
+    }
+
+    struct ScopePath {
+        DWORD flag;
+        const wchar_t* path;
+        const wchar_t* title;
+    } scopes[] = {
+        { LegacyScopeFiles, L"Software\\Classes\\*\\shell", L"所有文件" },
+        { LegacyScopeFolders, L"Software\\Classes\\Directory\\shell", L"文件夹" },
+        { LegacyScopeDirectoryBackground, L"Software\\Classes\\Directory\\Background\\shell", L"文件夹空白处" },
+        { LegacyScopeDrives, L"Software\\Classes\\Drive\\shell", L"磁盘" }
+    };
+
+    std::vector<MenuEntry> created;
+    for (const auto& scope : scopes) {
+        if ((spec.itemScopes & scope.flag) == 0) continue;
+        if (!CreateLegacyEntryAt(scope.path, keyName, spec, command, error)) {
+            for (const auto& item : created)
+                RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
+            createdEntries.clear();
+            return false;
+        }
+        MenuEntry item;
+        item.hive = L"HKCU";
+        item.parentPath = scope.path;
+        item.keyName = keyName;
+        item.originalKeyName = keyName;
+        item.displayName = spec.name;
+        item.context = scope.title;
+        item.registryType = L"WinContext 创建的传统 Shell 命令";
+        item.command = command;
+        item.icon = spec.executable;
+        item.registryView = KEY_WOW64_64KEY;
+        item.canDisable = true;
+        item.managedByWinContext = true;
+        created.push_back(std::move(item));
+    }
+    createdEntries = std::move(created);
+    return !createdEntries.empty();
 }

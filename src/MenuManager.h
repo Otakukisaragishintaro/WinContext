@@ -5,10 +5,19 @@
 // are prohibited without prior written permission. See the repository LICENSE.
 
 #pragma once
-// Public interface for the manager's system-menu inventory. Disabling an entry
-// means reversible quarantine, never uninstalling the target application.
+// Classic context-menu inventory and reversible management API.
+// Foreign registrations are only quarantined as complete, context-specific keys;
+// shared COM classes and application binaries are never unregistered or deleted.
+#include <windows.h>
 #include <string>
 #include <vector>
+
+enum LegacyItemScope : DWORD {
+    LegacyScopeFiles = 0x01,
+    LegacyScopeFolders = 0x02,
+    LegacyScopeDirectoryBackground = 0x04,
+    LegacyScopeDrives = 0x08
+};
 
 struct MenuEntry {
     std::wstring hive;
@@ -17,10 +26,31 @@ struct MenuEntry {
     std::wstring originalKeyName;
     std::wstring displayName;
     std::wstring context;
+    std::wstring registryType;
     std::wstring command;
+    std::wstring icon;
     std::wstring backupKey;
+    DWORD registryView = KEY_WOW64_64KEY;
     bool disabled = false;
+    bool canDisable = true;
+    bool managedByWinContext = false;
 };
 
-bool EnumerateMenuEntries(std::vector<MenuEntry>& entries);
+struct MenuInventorySummary {
+    size_t entryCount = 0;
+    bool truncated = false;
+};
+
+struct LegacyMenuSpec {
+    std::wstring name;
+    std::wstring executable;
+    // Supports {selected} and {selected_list}; no arbitrary cmd.exe expansion.
+    std::wstring arguments = L"{selected}";
+    DWORD itemScopes = LegacyScopeFiles | LegacyScopeFolders;
+};
+
+bool EnumerateMenuEntries(std::vector<MenuEntry>& entries,
+    MenuInventorySummary* summary = nullptr);
 bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& error);
+bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
+    std::vector<MenuEntry>& createdEntries, std::wstring& error);
