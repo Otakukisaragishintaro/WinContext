@@ -264,9 +264,9 @@ int wmain() {
     legacySpec.name = L"WinContext Classic Add Test";
     legacySpec.executable = selfLength && selfLength < _countof(selfPath) ? selfPath : L"";
     legacySpec.arguments = L"--open {selected}";
-    legacySpec.itemScopes = LegacyScopeFiles | LegacyScopeFolders;
+    legacySpec.itemScopes = LegacyScopeFiles | LegacyScopeFolders | LegacyScopeDirectoryBackground;
     std::vector<MenuEntry> createdLegacy;
-    ok &= Check(AddLegacyMenuEntry(legacySpec, createdLegacy, error) && createdLegacy.size() == 2,
+    ok &= Check(AddLegacyMenuEntry(legacySpec, createdLegacy, error) && createdLegacy.size() == 3,
         L"create a classic shell menu item in multiple contexts");
     bool legacyVisible = false;
     MenuEntry legacyActive;
@@ -297,6 +297,94 @@ int wmain() {
         if (commandKey) RegCloseKey(commandKey);
         ok &= Check(canReadCommand && std::wstring(commandValue).find(L"\"%1\"") != std::wstring::npos,
             L"classic command substitutes the selected item safely");
+
+        HKEY fileVerb{};
+        std::wstring activeVerbPath = legacyActive.parentPath + L"\\" + legacyActive.keyName;
+        wchar_t selectionModel[64]{};
+        DWORD selectionBytes = sizeof(selectionModel), selectionType = 0;
+        const bool fileModelOk =
+            RegOpenKeyExW(HKEY_CURRENT_USER, activeVerbPath.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &fileVerb) == ERROR_SUCCESS &&
+            RegQueryValueExW(fileVerb, L"MultiSelectModel", nullptr, &selectionType,
+                reinterpret_cast<BYTE*>(selectionModel), &selectionBytes) == ERROR_SUCCESS;
+        if (fileVerb) RegCloseKey(fileVerb);
+        ok &= Check(fileModelOk && std::wstring(selectionModel) == L"Document",
+            L"single-item argument mode declares the Document selection model");
+
+        auto backgroundEntry = std::find_if(createdLegacy.begin(), createdLegacy.end(),
+            [](const MenuEntry& item) {
+                return item.parentPath == L"Software\\Classes\\Directory\\Background\\shell";
+            });
+        ok &= Check(backgroundEntry != createdLegacy.end(),
+            L"classic folder-background entry is created in its own shell context");
+        if (backgroundEntry != createdLegacy.end()) {
+            HKEY backgroundVerb{}, backgroundCommand{};
+            wchar_t backgroundCommandValue[4096]{}, backgroundModel[64]{};
+            DWORD valueBytes = sizeof(backgroundCommandValue), valueType = 0;
+            DWORD modelBytes = sizeof(backgroundModel), modelType = 0;
+            DWORD implied = 0, impliedBytes = sizeof(implied), impliedType = 0;
+            const std::wstring backgroundPath = backgroundEntry->parentPath + L"\\" + backgroundEntry->keyName;
+            bool backgroundOk =
+                RegOpenKeyExW(HKEY_CURRENT_USER, backgroundPath.c_str(), 0,
+                    KEY_READ | KEY_WOW64_64KEY, &backgroundVerb) == ERROR_SUCCESS;
+            if (backgroundOk) {
+                backgroundOk =
+                    RegQueryValueExW(backgroundVerb, L"MultiSelectModel", nullptr, &modelType,
+                        reinterpret_cast<BYTE*>(backgroundModel), &modelBytes) == ERROR_SUCCESS &&
+                    RegQueryValueExW(backgroundVerb, L"ImpliedSelectionModel", nullptr, &impliedType,
+                        reinterpret_cast<BYTE*>(&implied), &impliedBytes) == ERROR_SUCCESS &&
+                    RegOpenKeyExW(backgroundVerb, L"command", 0,
+                        KEY_READ | KEY_WOW64_64KEY, &backgroundCommand) == ERROR_SUCCESS &&
+                    RegQueryValueExW(backgroundCommand, nullptr, nullptr, &valueType,
+                        reinterpret_cast<BYTE*>(backgroundCommandValue), &valueBytes) == ERROR_SUCCESS;
+            }
+            if (backgroundCommand) RegCloseKey(backgroundCommand);
+            if (backgroundVerb) RegCloseKey(backgroundVerb);
+            ok &= Check(backgroundOk && std::wstring(backgroundModel) == L"Single" &&
+                impliedType == REG_DWORD && implied == 1 &&
+                std::wstring(backgroundCommandValue).find(L"\"%V\"") != std::wstring::npos,
+                L"folder-background verbs use the current-folder macro and implied selection model");
+        }
+
+        LegacyMenuSpec listSpec = legacySpec;
+        listSpec.name = L"WinContext Classic MultiSelect Test";
+        listSpec.arguments = L"--files {selected_list}";
+        listSpec.itemScopes = LegacyScopeFiles;
+        std::vector<MenuEntry> listEntries;
+        ok &= Check(AddLegacyMenuEntry(listSpec, listEntries, error) && listEntries.size() == 1,
+            L"create a classic menu using the selected-item list");
+        if (!listEntries.empty()) {
+            HKEY listVerb{}, listCommand{};
+            wchar_t listModel[64]{}, listCommandValue[4096]{};
+            DWORD listModelBytes = sizeof(listModel), listModelType = 0;
+            DWORD listCommandBytes = sizeof(listCommandValue), listCommandType = 0;
+            const std::wstring listPath = listEntries.front().parentPath + L"\\" + listEntries.front().keyName;
+            bool listOk = RegOpenKeyExW(HKEY_CURRENT_USER, listPath.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &listVerb) == ERROR_SUCCESS;
+            if (listOk) {
+                listOk =
+                    RegQueryValueExW(listVerb, L"MultiSelectModel", nullptr, &listModelType,
+                        reinterpret_cast<BYTE*>(listModel), &listModelBytes) == ERROR_SUCCESS &&
+                    RegOpenKeyExW(listVerb, L"command", 0,
+                        KEY_READ | KEY_WOW64_64KEY, &listCommand) == ERROR_SUCCESS &&
+                    RegQueryValueExW(listCommand, nullptr, nullptr, &listCommandType,
+                        reinterpret_cast<BYTE*>(listCommandValue), &listCommandBytes) == ERROR_SUCCESS;
+            }
+            if (listCommand) RegCloseKey(listCommand);
+            if (listVerb) RegCloseKey(listVerb);
+            ok &= Check(listOk && std::wstring(listModel) == L"Player" &&
+                std::wstring(listCommandValue).find(L"%*") != std::wstring::npos,
+                L"selected-list mode declares Player and expands the full item list");
+            RegDeleteTreeW(HKEY_CURRENT_USER, (listEntries.front().parentPath + L"\\" + listEntries.front().keyName).c_str());
+        }
+
+        LegacyMenuSpec invalidBackgroundList = legacySpec;
+        invalidBackgroundList.arguments = L"--files {selected_list}";
+        invalidBackgroundList.itemScopes = LegacyScopeDirectoryBackground;
+        std::vector<MenuEntry> invalidBackgroundEntries;
+        ok &= Check(!AddLegacyMenuEntry(invalidBackgroundList, invalidBackgroundEntries, error) &&
+            invalidBackgroundEntries.empty(),
+            L"reject selected-item lists for folder-background verbs");
 
         ok &= Check(SetMenuEntryDisabled(legacyActive, true, error),
             L"quarantine the newly created classic menu");
