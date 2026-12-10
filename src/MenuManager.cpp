@@ -239,13 +239,17 @@ void WriteStringValue(HKEY key, const wchar_t* name, const std::wstring& value, 
 }
 
 void AppendUnique(std::vector<MenuEntry>& entries, MenuEntry&& entry) {
+    // Some Software\\Classes paths are shared by both WOW64 views. Do not
+    // show the same registry node twice when all identifying values match;
+    // keep the 64-bit locator because that view is scanned first.
     const auto duplicate = std::find_if(entries.begin(), entries.end(), [&](const MenuEntry& current) {
-        return current.hive == entry.hive && current.registryView == entry.registryView &&
-            current.parentPath == entry.parentPath && current.keyName == entry.keyName;
+        return current.hive == entry.hive &&
+            current.parentPath == entry.parentPath && current.keyName == entry.keyName &&
+            current.displayName == entry.displayName && current.command == entry.command &&
+            current.icon == entry.icon && current.registryType == entry.registryType;
     });
-    if (duplicate == entries.end()) {
-        if (entries.size() < kMaxEntries) entries.push_back(std::move(entry));
-    }
+    if (duplicate == entries.end() && entries.size() < kMaxEntries)
+        entries.push_back(std::move(entry));
 }
 
 void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
@@ -423,7 +427,7 @@ std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, std::wstring& error)
     size_t pos = 0;
     while ((pos = args.find(L"{selected}", pos)) != std::wstring::npos) {
         args.replace(pos, 10, L"\"%1\"");
-        pos += 5;
+        pos += 4;
     }
     pos = 0;
     while ((pos = args.find(L"{selected_list}", pos)) != std::wstring::npos) {
@@ -441,9 +445,15 @@ bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& key
     const LegacyMenuSpec& spec, const std::wstring& command, std::wstring& error) {
     const std::wstring fullPath = parentPath + L"\\" + keyName;
     HKEY entry{}, commandKey{};
+    DWORD disposition = 0;
     LONG result = RegCreateKeyExW(HKEY_CURRENT_USER, fullPath.c_str(), 0, nullptr,
         REG_OPTION_NON_VOLATILE, KEY_CREATE_SUB_KEY | KEY_SET_VALUE | KEY_WOW64_64KEY,
-        nullptr, &entry, nullptr);
+        nullptr, &entry, &disposition);
+    if (result == ERROR_SUCCESS && disposition != REG_CREATED_NEW_KEY) {
+        RegCloseKey(entry);
+        error = L"生成的传统菜单注册标识已存在，已拒绝覆盖现有项目。";
+        return false;
+    }
     if (result == ERROR_SUCCESS) {
         WriteStringValue(entry, nullptr, spec.name, result);
         WriteStringValue(entry, L"MUIVerb", spec.name, result);
