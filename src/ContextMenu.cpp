@@ -140,9 +140,12 @@ static bool GroupHasVisibleChild(IShellItemArray* selection,
     const std::vector<ToolProfile>& profiles, const std::wstring& groupId, unsigned depth = 0) {
     if (depth > 8) return false; // Guard against malformed/cyclic profile hierarchies.
     for (const auto& child : profiles) {
-        if (!child.enabled || child.parentId != groupId || child.name.empty() ||
-            child.action == L"group" || child.executable.empty()) continue;
-        if (SelectionMatchesProfile(selection, child)) return true;
+        if (!child.enabled || child.parentId != groupId || child.name.empty()) continue;
+        if (child.action == L"group") {
+            if (GroupHasVisibleChild(selection, profiles, child.id, depth + 1)) return true;
+            continue;
+        }
+        if (!child.executable.empty() && SelectionMatchesProfile(selection, child)) return true;
     }
     return false;
 }
@@ -288,19 +291,20 @@ public:
                         [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
                     if (found != profiles.end()) group = &*found;
                 }
-                if (group && GroupHasVisibleChild(selection, profiles, group->id))
+                if (group && group->parentId.empty() &&
+                    GroupHasVisibleChild(selection, profiles, group->id))
                     *state = ECS_ENABLED;
             }
             return S_OK;
         }
 
+        if (profile.enabled && profile.action == L"group") {
+            std::vector<ToolProfile> profiles;
+            if (LoadProfiles(profiles) && GroupHasVisibleChild(selection, profiles, profile.id))
+                *state = ECS_ENABLED;
+            return S_OK;
+        }
         if (profile.enabled && !profile.executable.empty()) {
-            if (profile.action == L"group") {
-                std::vector<ToolProfile> profiles;
-                if (LoadProfiles(profiles) && GroupHasVisibleChild(selection, profiles, profile.id))
-                    *state = ECS_ENABLED;
-                return S_OK;
-            }
             if (SelectionMatchesProfile(selection, profile)) {
             bool actionMatches = true;
             if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-test" || profile.action == L"7z-open") {
@@ -356,17 +360,25 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = (root && scope != CommandScope::LockHunterDirect) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = ((root && scope != CommandScope::LockHunterDirect) ||
+            (!root && profile.action == L"group")) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if (!root || scope == CommandScope::LockHunterDirect) return E_NOTIMPL;
+        if ((!root && profile.action != L"group") ||
+            (root && scope == CommandScope::LockHunterDirect)) return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
         std::vector<ToolProfile> visible;
-        if (scope == CommandScope::General) {
+        if (!root) {
+            for (const auto& child : profiles) {
+                if (!child.enabled || child.parentId != profile.id || child.name.empty()) continue;
+                if (child.action == L"group" || !child.executable.empty())
+                    visible.push_back(child);
+            }
+        } else if (scope == CommandScope::General) {
             // General/custom commands are direct leaf entries. Group profiles
             // are exposed through their own registered command CLSIDs below.
             for (const auto& p : profiles) {
@@ -384,8 +396,8 @@ public:
             }
             if (group) {
                 for (const auto& p : profiles) {
-                    if (p.enabled && p.parentId == group->id && p.action != L"group" &&
-                        !IsLockHunterProfile(p) && !p.name.empty() && !p.executable.empty())
+                    if (p.enabled && p.parentId == group->id && !p.name.empty() &&
+                        (p.action == L"group" || (!IsLockHunterProfile(p) && !p.executable.empty())))
                         visible.push_back(p);
                 }
             }
