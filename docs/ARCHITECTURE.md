@@ -15,11 +15,11 @@ The first implementation stores profiles in a per-user UTF-16 INI file:
 The file contains a [Profiles] Count value and numbered [ProfileN] sections. Each profile stores:
 
 - Id: stable profile identifier.
-- ParentId: optional parent profile ID for a cascading submenu. Empty means a top-level profile.
-- Action: optional built-in action identifier; group creates a submenu container and 7z-* values dispatch reviewed archive operations.
+- ParentId: optional group profile ID for a leaf command. Empty means a standalone command; groups cannot be nested.
+- Action: optional built-in action identifier; `group` creates an executable-free container and `7z-*` values dispatch reviewed archive operations.
 - Name: context-menu title shown to the user.
 - Enabled: whether the profile is active.
-- Executable: absolute path to the target executable.
+- Executable: absolute path to the target executable for leaf profiles; empty for a group container.
 - Icon: optional icon source path.
 - Arguments: explicit argument template.
 - ItemTypes: bitmask for file, directory, and drive support.
@@ -44,14 +44,14 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 ## Explorer integration
 
 - Keep a single packaged IExplorerCommand COM provider.
-- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands, so built-in 7-Zip and 7-Zip ZS menus are registered as independent COM command classes/verbs; each enumerates its leaf actions directly. The general WinContext command exposes only direct, non-group profiles. This one-level layout is implemented in package version 1.1.1.0.
+- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands. 7-Zip, 7-Zip ZS, and each user-created group are independent registered command roots that enumerate leaf actions directly. Sixteen fixed COM command slots support up to 16 user-created groups. The general WinContext root exposes only standalone custom leaf profiles. LockHunter uses its own direct command root and is excluded from both WinContext and group enumeration.
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
 
 ## Cascading 7-Zip presets
 
-The 7-Zip and 7-Zip ZS Quick Add presets create profile groups whose actions are exposed by separate registered one-level Explorer command flyouts. This avoids the unsupported nested-subcommand shape (WinContext > 7-Zip > action). The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; the 1.1.1.0 package has been installed and the extraction flow manually verified on Windows 11 26H2; remaining actions and less common 7-Zip ZS switch combinations should continue to be tested.
+The 7-Zip and 7-Zip ZS Quick Add presets create executable-free profile groups whose actions are exposed by separate registered one-level Explorer command flyouts. The group record stores only its ID, title, and `group` action; each child stores the actual executable path for the operation. This avoids the unsupported nested-subcommand shape (WinContext > 7-Zip > action). The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; the 1.1.1.0 package has been installed and the extraction flow manually verified on Windows 11 26H2; remaining actions and less common 7-Zip ZS switch combinations should continue to be tested.
 
 ## GUI manager
 
@@ -64,8 +64,9 @@ The target GUI should provide:
 5. Argument-template editor with token help and a preview of the final command line.
 6. Item-type checkboxes for files, folders, and drives.
 7. Explicit multi-selection mode.
-8. Import/export and reset-to-preset actions.
-9. Install/update/uninstall controls for the shared extension.
+8. Group creation, group rename, and an ownership selector to move leaf profiles between groups or back to the standalone WinContext root. Groups themselves have no executable path.
+9. Import/export and reset-to-preset actions.
+10. Install/update/uninstall controls for the shared extension.
 
 ## Signing and package identity
 
@@ -164,13 +165,13 @@ The inventory and management engine must never run inside Explorer's COM callbac
 The current implementation uses a per-user UTF-16 INI profile store at %LOCALAPPDATA%\WinContext\profiles.ini; the earlier JSON schema above was a design sketch, not the current on-disk format.
 
 Implemented in the feature branch:
-- A shared IExplorerCommand provider enumerates enabled profiles as WinContext submenu entries.
-- The native manager supports add/edit/save/delete/enable/disable, executable browsing, common Quick Add detection, install/update and uninstall.
+- A shared IExplorerCommand provider exposes LockHunter directly, exposes standalone custom leaf profiles under WinContext, and exposes each 7-Zip / 7-Zip ZS / user-defined group as its own independent one-level flyout.
+- The native manager supports add/edit/save/delete/enable/disable, executable and LockHunter-folder browsing, common Quick Add detection, executable-free group creation, and moving leaf profiles between groups.
 - Quick Add checks common Program Files paths and registered uninstall locations for 7-Zip and 7-Zip ZS; LockHunter common paths are also checked. Custom installations remain manually selectable.
 - Profile dispatch supports explicit item-type filtering, quoted arguments, per-item multi-selection, and selected-list mode.
 - The system inventory scans common 64-bit HKCU/HKLM Software\Classes shell-verb and context-menu-handler locations, including extension-specific registrations.
 - Supported registrations are backed up under HKCU\Software\WinContext\RegistryBackups before only the context-specific key is removed. A per-user journal maps the backup to its original location and supports restore without overwriting a newer key.
-- Native CI regression tests cover Windows argument quoting and registry backup/remove/restore behavior.
+- Native CI regression tests cover Windows argument quoting, executable-free group profile persistence, and registry backup/remove/restore behavior.
 
 Not yet implemented or not yet validated:
 - Profile import/export, a dedicated icon picker, and a full profile preview editor.

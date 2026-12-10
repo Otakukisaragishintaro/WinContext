@@ -137,7 +137,8 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         p.itemTypes = static_cast<DWORD>(GetPrivateProfileIntW(section.c_str(), L"ItemTypes", ProfileFiles | ProfileDirectories, path.c_str()));
         p.enabled = ReadBool(section.c_str(), L"Enabled", true, path);
         p.passSelectionAsList = ReadBool(section.c_str(), L"PassSelectionAsList", false, path);
-        if (!p.id.empty() && !p.name.empty() && !p.executable.empty())
+        const bool isGroup = p.action == L"group";
+        if (!p.id.empty() && !p.name.empty() && (isGroup || !p.executable.empty()))
             profiles.push_back(std::move(p));
     }
 
@@ -147,9 +148,24 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         const auto parent = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
             return candidate.id == p.parentId && candidate.action == L"group";
         });
-        const std::wstring& anchor = parent != profiles.end() ? parent->executable : p.executable;
-        p.executable = GetSevenZipActionExecutable(anchor, p.action);
+        // New-format groups intentionally have no executable path. Prefer the
+        // legacy group anchor only when it actually exists; otherwise derive the
+        // sibling tool from this child's persisted full executable path. Without
+        // this guard, an empty group path turns "7zFM.exe" into a bare filename
+        // on every manager restart and Explorer cannot launch the action.
+        const std::wstring& anchor =
+            parent != profiles.end() && !parent->executable.empty()
+                ? parent->executable
+                : p.executable;
+        if (!anchor.empty())
+            p.executable = GetSevenZipActionExecutable(anchor, p.action);
     }
+
+    // Group containers do not own executables. Older 7-Zip preset files stored
+    // the installation's 7zG.exe on the group; action children already retain
+    // their concrete executable paths, so clear the obsolete container value.
+    for (auto& p : profiles)
+        if (p.action == L"group") p.executable.clear();
 
     // Upgrade existing 7-Zip presets in memory so their suffix rules appear
     // in the manager and work immediately without requiring users to re-add them.

@@ -2,7 +2,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.1.1.0-blue)](#current-release)
+[![Version](https://img.shields.io/badge/version-1.1.6.0-blue)](#current-release)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Version 1.1.1.0 has passed Windows x64 CI and has been manually tested on Windows 11 26H2.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**Version 1.1.6.0 adds multi-select and batch management for profiles, building on executable-free group containers, up to 16 user-created independent flyout groups, and a direct top-level LockHunter command. It builds on the 1.1.2.0 portable-folder detection; Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging have passed. Manual Windows 11 validation of the new direct-menu and group behavior remains pending.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -35,7 +35,7 @@ The package identity is intentionally retained to support upgrading the old Lock
 | LockHunter Portable | Open the selected file, folder, or drive in LockHunter |
 | Custom executable | Pass selected paths to any compatible command-line or GUI tool |
 
-The 7-Zip presets use each detected installation's own 7zG.exe and 7zFM.exe. Other custom programs continue to use user-defined argument templates.
+The 7-Zip presets use each detected installation's own 7zG.exe and 7zFM.exe. When a user manually browses to a LockHunter executable or selects its containing folder, the manager recognizes `LockHunter.exe`, `LockHunter64.exe`, or `LockHunterPortable.exe` (including portable copies) and pre-fills the menu title, `{selected}` argument, and file/folder/drive scope. Other custom programs continue to use user-defined argument templates.
 
 ## Target architecture
 
@@ -55,11 +55,14 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.1.1.0 — Windows x64**
+**WinContext 1.1.6.0 — Windows x64**
 
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
-- The 1.1.1.0 package fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
-- The package version is incremented so Windows can update an installed 1.1.0.0 package rather than rejecting changed contents under the same package identity and version.
+- The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
+- The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
+- The 1.1.6.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 independent groups. Each group is registered as its own one-level Explorer flyout; profiles can be assigned to a group from the manager. Standalone custom commands remain under WinContext.
+- Version 1.1.5.0 fixed a configuration reload regression that reduced child action EXE paths to bare filenames; a regression test covers the 7zFM.exe case.
+- Version 1.1.6.0 adds multi-select profile management (Ctrl / Shift, select all, clear selection), batch group assignment, batch enable/disable and batch deletion. Batch group assignment can also return selected items to the standalone WinContext menu. Saving a profile now restores its group selector immediately, preventing the brief empty-state flash.
 - Download the complete installer ZIP from the Releases page. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
 - This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
 
@@ -78,6 +81,10 @@ The historical v0.1.4 release is a LockHunter-only prototype and is not the curr
 - [x] Add safe argument expansion and Windows command-line quoting.
 - [x] Add initial 7-Zip, 7-Zip ZS, and LockHunter presets without bundling their binaries.
 - [x] Add automatic migration from the LockHunter-only prototype.
+- [x] Auto-configure LockHunter profiles when the user manually selects a known LockHunter executable or its containing folder, including portable copies.
+- [x] Add executable-free group containers and user-created independent one-level Explorer flyout groups (up to 16).
+- [x] Allow assigning and moving profiles between groups or the standalone WinContext menu.
+- [x] Support multi-select, select all / clear selection, batch group assignment, batch enable/disable, and batch deletion.
 - [ ] Add profile import/export.
 - [x] Add initial read-only inventory and reversible quarantine/restore for supported classic registry shell verbs and COM context-menu handlers.
 - [x] Manually verify package installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2.

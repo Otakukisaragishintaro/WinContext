@@ -11,7 +11,7 @@
   <Identity
     Name="Local.LockHunter.Win11ContextMenu"
     Publisher="CN=LockHunterWin11Menu"
-    Version="1.1.1.0"
+    Version="1.1.6.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>WinContext</DisplayName>
@@ -56,6 +56,74 @@
                 Id="3d8e4f72-2b6a-4a90-9c31-5f7a11200102"
                 Path="ContextMenu.dll"
                 ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f73-2b6a-4a90-9c31-5f7a11200103"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f80-2b6a-4a90-9c31-5f7a11200201"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f81-2b6a-4a90-9c31-5f7a11200202"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f82-2b6a-4a90-9c31-5f7a11200203"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f83-2b6a-4a90-9c31-5f7a11200204"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f84-2b6a-4a90-9c31-5f7a11200205"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f85-2b6a-4a90-9c31-5f7a11200206"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f86-2b6a-4a90-9c31-5f7a11200207"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f87-2b6a-4a90-9c31-5f7a11200208"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f88-2b6a-4a90-9c31-5f7a11200209"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f89-2b6a-4a90-9c31-5f7a1120020a"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8a-2b6a-4a90-9c31-5f7a1120020b"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8b-2b6a-4a90-9c31-5f7a1120020c"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8c-2b6a-4a90-9c31-5f7a1120020d"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8d-2b6a-4a90-9c31-5f7a1120020e"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8e-2b6a-4a90-9c31-5f7a1120020f"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f8f-2b6a-4a90-9c31-5f7a11200210"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
@@ -65,16 +133,67 @@
               <desktop10:Verb Id="WinContextFile" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
               <desktop10:Verb Id="WinContextSevenZipFile" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
               <desktop10:Verb Id="WinContextSevenZipZsFile" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
+              <desktop10:Verb Id="WinContextLockHunterFile" Clsid="3d8e4f73-2b6a-4a90-9c31-5f7a11200103" />
+              <desktop10:Verb Id="WinContextUserGroup0File" Clsid="3d8e4f80-2b6a-4a90-9c31-5f7a11200201" />
+              <desktop10:Verb Id="WinContextUserGroup1File" Clsid="3d8e4f81-2b6a-4a90-9c31-5f7a11200202" />
+              <desktop10:Verb Id="WinContextUserGroup2File" Clsid="3d8e4f82-2b6a-4a90-9c31-5f7a11200203" />
+              <desktop10:Verb Id="WinContextUserGroup3File" Clsid="3d8e4f83-2b6a-4a90-9c31-5f7a11200204" />
+              <desktop10:Verb Id="WinContextUserGroup4File" Clsid="3d8e4f84-2b6a-4a90-9c31-5f7a11200205" />
+              <desktop10:Verb Id="WinContextUserGroup5File" Clsid="3d8e4f85-2b6a-4a90-9c31-5f7a11200206" />
+              <desktop10:Verb Id="WinContextUserGroup6File" Clsid="3d8e4f86-2b6a-4a90-9c31-5f7a11200207" />
+              <desktop10:Verb Id="WinContextUserGroup7File" Clsid="3d8e4f87-2b6a-4a90-9c31-5f7a11200208" />
+              <desktop10:Verb Id="WinContextUserGroup8File" Clsid="3d8e4f88-2b6a-4a90-9c31-5f7a11200209" />
+              <desktop10:Verb Id="WinContextUserGroup9File" Clsid="3d8e4f89-2b6a-4a90-9c31-5f7a1120020a" />
+              <desktop10:Verb Id="WinContextUserGroup10File" Clsid="3d8e4f8a-2b6a-4a90-9c31-5f7a1120020b" />
+              <desktop10:Verb Id="WinContextUserGroup11File" Clsid="3d8e4f8b-2b6a-4a90-9c31-5f7a1120020c" />
+              <desktop10:Verb Id="WinContextUserGroup12File" Clsid="3d8e4f8c-2b6a-4a90-9c31-5f7a1120020d" />
+              <desktop10:Verb Id="WinContextUserGroup13File" Clsid="3d8e4f8d-2b6a-4a90-9c31-5f7a1120020e" />
+              <desktop10:Verb Id="WinContextUserGroup14File" Clsid="3d8e4f8e-2b6a-4a90-9c31-5f7a1120020f" />
+              <desktop10:Verb Id="WinContextUserGroup15File" Clsid="3d8e4f8f-2b6a-4a90-9c31-5f7a11200210" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Directory">
               <desktop10:Verb Id="WinContextFolder" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
               <desktop10:Verb Id="WinContextSevenZipFolder" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
               <desktop10:Verb Id="WinContextSevenZipZsFolder" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
+              <desktop10:Verb Id="WinContextLockHunterFolder" Clsid="3d8e4f73-2b6a-4a90-9c31-5f7a11200103" />
+              <desktop10:Verb Id="WinContextUserGroup0Folder" Clsid="3d8e4f80-2b6a-4a90-9c31-5f7a11200201" />
+              <desktop10:Verb Id="WinContextUserGroup1Folder" Clsid="3d8e4f81-2b6a-4a90-9c31-5f7a11200202" />
+              <desktop10:Verb Id="WinContextUserGroup2Folder" Clsid="3d8e4f82-2b6a-4a90-9c31-5f7a11200203" />
+              <desktop10:Verb Id="WinContextUserGroup3Folder" Clsid="3d8e4f83-2b6a-4a90-9c31-5f7a11200204" />
+              <desktop10:Verb Id="WinContextUserGroup4Folder" Clsid="3d8e4f84-2b6a-4a90-9c31-5f7a11200205" />
+              <desktop10:Verb Id="WinContextUserGroup5Folder" Clsid="3d8e4f85-2b6a-4a90-9c31-5f7a11200206" />
+              <desktop10:Verb Id="WinContextUserGroup6Folder" Clsid="3d8e4f86-2b6a-4a90-9c31-5f7a11200207" />
+              <desktop10:Verb Id="WinContextUserGroup7Folder" Clsid="3d8e4f87-2b6a-4a90-9c31-5f7a11200208" />
+              <desktop10:Verb Id="WinContextUserGroup8Folder" Clsid="3d8e4f88-2b6a-4a90-9c31-5f7a11200209" />
+              <desktop10:Verb Id="WinContextUserGroup9Folder" Clsid="3d8e4f89-2b6a-4a90-9c31-5f7a1120020a" />
+              <desktop10:Verb Id="WinContextUserGroup10Folder" Clsid="3d8e4f8a-2b6a-4a90-9c31-5f7a1120020b" />
+              <desktop10:Verb Id="WinContextUserGroup11Folder" Clsid="3d8e4f8b-2b6a-4a90-9c31-5f7a1120020c" />
+              <desktop10:Verb Id="WinContextUserGroup12Folder" Clsid="3d8e4f8c-2b6a-4a90-9c31-5f7a1120020d" />
+              <desktop10:Verb Id="WinContextUserGroup13Folder" Clsid="3d8e4f8d-2b6a-4a90-9c31-5f7a1120020e" />
+              <desktop10:Verb Id="WinContextUserGroup14Folder" Clsid="3d8e4f8e-2b6a-4a90-9c31-5f7a1120020f" />
+              <desktop10:Verb Id="WinContextUserGroup15Folder" Clsid="3d8e4f8f-2b6a-4a90-9c31-5f7a11200210" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Drive">
               <desktop10:Verb Id="WinContextDrive" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
               <desktop10:Verb Id="WinContextSevenZipDrive" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
               <desktop10:Verb Id="WinContextSevenZipZsDrive" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
+              <desktop10:Verb Id="WinContextLockHunterDrive" Clsid="3d8e4f73-2b6a-4a90-9c31-5f7a11200103" />
+              <desktop10:Verb Id="WinContextUserGroup0Drive" Clsid="3d8e4f80-2b6a-4a90-9c31-5f7a11200201" />
+              <desktop10:Verb Id="WinContextUserGroup1Drive" Clsid="3d8e4f81-2b6a-4a90-9c31-5f7a11200202" />
+              <desktop10:Verb Id="WinContextUserGroup2Drive" Clsid="3d8e4f82-2b6a-4a90-9c31-5f7a11200203" />
+              <desktop10:Verb Id="WinContextUserGroup3Drive" Clsid="3d8e4f83-2b6a-4a90-9c31-5f7a11200204" />
+              <desktop10:Verb Id="WinContextUserGroup4Drive" Clsid="3d8e4f84-2b6a-4a90-9c31-5f7a11200205" />
+              <desktop10:Verb Id="WinContextUserGroup5Drive" Clsid="3d8e4f85-2b6a-4a90-9c31-5f7a11200206" />
+              <desktop10:Verb Id="WinContextUserGroup6Drive" Clsid="3d8e4f86-2b6a-4a90-9c31-5f7a11200207" />
+              <desktop10:Verb Id="WinContextUserGroup7Drive" Clsid="3d8e4f87-2b6a-4a90-9c31-5f7a11200208" />
+              <desktop10:Verb Id="WinContextUserGroup8Drive" Clsid="3d8e4f88-2b6a-4a90-9c31-5f7a11200209" />
+              <desktop10:Verb Id="WinContextUserGroup9Drive" Clsid="3d8e4f89-2b6a-4a90-9c31-5f7a1120020a" />
+              <desktop10:Verb Id="WinContextUserGroup10Drive" Clsid="3d8e4f8a-2b6a-4a90-9c31-5f7a1120020b" />
+              <desktop10:Verb Id="WinContextUserGroup11Drive" Clsid="3d8e4f8b-2b6a-4a90-9c31-5f7a1120020c" />
+              <desktop10:Verb Id="WinContextUserGroup12Drive" Clsid="3d8e4f8c-2b6a-4a90-9c31-5f7a1120020d" />
+              <desktop10:Verb Id="WinContextUserGroup13Drive" Clsid="3d8e4f8d-2b6a-4a90-9c31-5f7a1120020e" />
+              <desktop10:Verb Id="WinContextUserGroup14Drive" Clsid="3d8e4f8e-2b6a-4a90-9c31-5f7a1120020f" />
+              <desktop10:Verb Id="WinContextUserGroup15Drive" Clsid="3d8e4f8f-2b6a-4a90-9c31-5f7a11200210" />
             </desktop10:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>

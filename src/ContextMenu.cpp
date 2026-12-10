@@ -17,14 +17,88 @@ static const CLSID CLSID_WinContextSevenZip =
 { 0x3d8e4f71, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x01 } };
 static const CLSID CLSID_WinContextSevenZipZs =
 { 0x3d8e4f72, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x02 } };
+static const CLSID CLSID_WinContextLockHunter =
+{ 0x3d8e4f73, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x03 } };
+static const CLSID CLSID_WinContextUserGroup0 =
+{ 0x3d8e4f80, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x01 } };
+static const CLSID CLSID_WinContextUserGroup1 =
+{ 0x3d8e4f81, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x02 } };
+static const CLSID CLSID_WinContextUserGroup2 =
+{ 0x3d8e4f82, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x03 } };
+static const CLSID CLSID_WinContextUserGroup3 =
+{ 0x3d8e4f83, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x04 } };
+static const CLSID CLSID_WinContextUserGroup4 =
+{ 0x3d8e4f84, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x05 } };
+static const CLSID CLSID_WinContextUserGroup5 =
+{ 0x3d8e4f85, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x06 } };
+static const CLSID CLSID_WinContextUserGroup6 =
+{ 0x3d8e4f86, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x07 } };
+static const CLSID CLSID_WinContextUserGroup7 =
+{ 0x3d8e4f87, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x08 } };
+static const CLSID CLSID_WinContextUserGroup8 =
+{ 0x3d8e4f88, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x09 } };
+static const CLSID CLSID_WinContextUserGroup9 =
+{ 0x3d8e4f89, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0a } };
+static const CLSID CLSID_WinContextUserGroup10 =
+{ 0x3d8e4f8a, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0b } };
+static const CLSID CLSID_WinContextUserGroup11 =
+{ 0x3d8e4f8b, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0c } };
+static const CLSID CLSID_WinContextUserGroup12 =
+{ 0x3d8e4f8c, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0d } };
+static const CLSID CLSID_WinContextUserGroup13 =
+{ 0x3d8e4f8d, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0e } };
+static const CLSID CLSID_WinContextUserGroup14 =
+{ 0x3d8e4f8e, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x0f } };
+static const CLSID CLSID_WinContextUserGroup15 =
+{ 0x3d8e4f8f, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x02, 0x10 } };
 
-enum class CommandScope { General, SevenZip, SevenZipZs };
+enum class CommandScope { General, SevenZip, SevenZipZs, LockHunterDirect, UserGroup0, UserGroup1, UserGroup2, UserGroup3, UserGroup4, UserGroup5, UserGroup6, UserGroup7, UserGroup8, UserGroup9, UserGroup10, UserGroup11, UserGroup12, UserGroup13, UserGroup14, UserGroup15 };
+
+static bool IsLockHunterProfile(const ToolProfile& profile) {
+    if (profile.action == L"group" || profile.executable.empty()) return false;
+    const size_t slash = profile.executable.find_last_of(L"\\/");
+    const std::wstring filename = slash == std::wstring::npos
+        ? profile.executable : profile.executable.substr(slash + 1);
+    return _wcsicmp(filename.c_str(), L"LockHunter.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunter64.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunterPortable.exe") == 0;
+}
+
+static bool LoadLockHunterProfile(ToolProfile& result) {
+    std::vector<ToolProfile> profiles;
+    if (!LoadProfiles(profiles)) return false;
+    const auto found = std::find_if(profiles.begin(), profiles.end(),
+        [](const ToolProfile& p) { return p.enabled && IsLockHunterProfile(p); });
+    if (found == profiles.end()) return false;
+    result = *found;
+    return true;
+}
+
+static int GetUserGroupSlot(CommandScope scope) {
+    const int value = static_cast<int>(scope) - static_cast<int>(CommandScope::UserGroup0);
+    return value >= 0 && value < 16 ? value : -1;
+}
+
+static std::wstring GetUserGroupId(int slot) {
+    return L"user-group-slot-" + std::to_wstring(slot);
+}
+
+static const ToolProfile* FindUserGroup(const std::vector<ToolProfile>& profiles, CommandScope scope) {
+    const int slot = GetUserGroupSlot(scope);
+    if (slot < 0) return nullptr;
+    const std::wstring id = GetUserGroupId(slot);
+    const auto found = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& p) {
+        return p.enabled && p.action == L"group" && p.id == id;
+    });
+    return found == profiles.end() ? nullptr : &*found;
+}
 
 static bool IsScopeGroup(const ToolProfile& profile, CommandScope scope) {
     if (profile.action != L"group") return false;
     if (scope == CommandScope::SevenZip) return profile.id.rfind(L"preset-7zip-group-", 0) == 0;
     if (scope == CommandScope::SevenZipZs) return profile.id.rfind(L"preset-7zipzs-group-", 0) == 0;
-    return false;
+    const int slot = GetUserGroupSlot(scope);
+    return slot >= 0 && profile.id == GetUserGroupId(slot);
 }
 
 static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfile& profile) {
@@ -66,12 +140,9 @@ static bool GroupHasVisibleChild(IShellItemArray* selection,
     const std::vector<ToolProfile>& profiles, const std::wstring& groupId, unsigned depth = 0) {
     if (depth > 8) return false; // Guard against malformed/cyclic profile hierarchies.
     for (const auto& child : profiles) {
-        if (!child.enabled || child.parentId != groupId || child.name.empty()) continue;
-        if (child.action == L"group") {
-            if (GroupHasVisibleChild(selection, profiles, child.id, depth + 1)) return true;
-        } else if (!child.executable.empty() && SelectionMatchesProfile(selection, child)) {
-            return true;
-        }
+        if (!child.enabled || child.parentId != groupId || child.name.empty() ||
+            child.action == L"group" || child.executable.empty()) continue;
+        if (SelectionMatchesProfile(selection, child)) return true;
     }
     return false;
 }
@@ -147,6 +218,17 @@ public:
     HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*, LPWSTR* title) override {
         if (!title) return E_POINTER;
         if (!root) return SHStrDupW(profile.name.c_str(), title);
+        if (scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            return LoadLockHunterProfile(lockHunter)
+                ? SHStrDupW(lockHunter.name.c_str(), title) : E_FAIL;
+        }
+        if (GetUserGroupSlot(scope) >= 0) {
+            std::vector<ToolProfile> profiles;
+            if (!LoadProfiles(profiles)) return E_FAIL;
+            const auto* group = FindUserGroup(profiles, scope);
+            return group ? SHStrDupW(group->name.c_str(), title) : E_FAIL;
+        }
         const wchar_t* rootTitle = scope == CommandScope::SevenZip ? L"7-Zip"
             : scope == CommandScope::SevenZipZs ? L"7-Zip ZS" : L"WinContext";
         return SHStrDupW(rootTitle, title);
@@ -154,8 +236,13 @@ public:
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
         if (!icon) return E_POINTER;
         *icon = nullptr;
-        if (root || profile.icon.empty()) return E_NOTIMPL;
-        return SHStrDupW(profile.icon.c_str(), icon);
+        if (!root) return profile.icon.empty() ? E_NOTIMPL : SHStrDupW(profile.icon.c_str(), icon);
+        if (scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            if (LoadLockHunterProfile(lockHunter) && !lockHunter.icon.empty())
+                return SHStrDupW(lockHunter.icon.c_str(), icon);
+        }
+        return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*, LPWSTR* tooltip) override {
         if (tooltip) *tooltip = nullptr;
@@ -173,21 +260,35 @@ public:
         DWORD count = 0;
         if (FAILED(selection->GetCount(&count)) || count == 0) return S_OK;
 
+        if (root && scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            if (LoadLockHunterProfile(lockHunter) &&
+                SelectionMatchesProfile(selection, lockHunter))
+                *state = ECS_ENABLED;
+            return S_OK;
+        }
+
         if (root) {
             std::vector<ToolProfile> profiles;
             if (!LoadProfiles(profiles)) return S_OK;
             if (scope == CommandScope::General) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || !p.parentId.empty() || p.action == L"group" || p.executable.empty()) continue;
+                    if (!p.enabled || !p.parentId.empty() || p.action == L"group" ||
+                        p.executable.empty() || IsLockHunterProfile(p)) continue;
                     if (SelectionMatchesProfile(selection, p)) {
                         *state = ECS_ENABLED;
                         break;
                     }
                 }
             } else {
-                const auto group = std::find_if(profiles.begin(), profiles.end(),
-                    [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
-                if (group != profiles.end() && GroupHasVisibleChild(selection, profiles, group->id))
+                const ToolProfile* group = nullptr;
+                if (GetUserGroupSlot(scope) >= 0) group = FindUserGroup(profiles, scope);
+                else {
+                    const auto found = std::find_if(profiles.begin(), profiles.end(),
+                        [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
+                    if (found != profiles.end()) group = &*found;
+                }
+                if (group && GroupHasVisibleChild(selection, profiles, group->id))
                     *state = ECS_ENABLED;
             }
             return S_OK;
@@ -220,7 +321,14 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray* selection, IBindCtx*) override {
-        if (root || profile.action == L"group" || !selection) return E_INVALIDARG;
+        if (!selection || (!root && profile.action == L"group")) return E_INVALIDARG;
+        ToolProfile directProfile;
+        const ToolProfile* target = &profile;
+        if (root) {
+            if (scope != CommandScope::LockHunterDirect || !LoadLockHunterProfile(directProfile))
+                return E_INVALIDARG;
+            target = &directProfile;
+        }
         DWORD count = 0;
         HRESULT hr = selection->GetCount(&count);
         if (FAILED(hr) || count == 0) return E_INVALIDARG;
@@ -242,19 +350,19 @@ public:
         }
         if (paths.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
         DWORD error = ERROR_SUCCESS;
-        if (!LaunchProfile(profile, paths, &error))
+        if (!LaunchProfile(*target, paths, &error))
             return HRESULT_FROM_WIN32(error ? error : ERROR_GEN_FAILURE);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = (root) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (root && scope != CommandScope::LockHunterDirect) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if (!root) return E_NOTIMPL;
+        if (!root || scope == CommandScope::LockHunterDirect) return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
         std::vector<ToolProfile> visible;
@@ -263,16 +371,21 @@ public:
             // are exposed through their own registered command CLSIDs below.
             for (const auto& p : profiles) {
                 if (p.enabled && p.parentId.empty() && p.action != L"group" &&
-                    !p.name.empty() && !p.executable.empty())
+                    !IsLockHunterProfile(p) && !p.name.empty() && !p.executable.empty())
                     visible.push_back(p);
             }
         } else {
-            const auto group = std::find_if(profiles.begin(), profiles.end(),
-                [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
-            if (group != profiles.end()) {
+            const ToolProfile* group = nullptr;
+            if (GetUserGroupSlot(scope) >= 0) group = FindUserGroup(profiles, scope);
+            else {
+                const auto found = std::find_if(profiles.begin(), profiles.end(),
+                    [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
+                if (found != profiles.end()) group = &*found;
+            }
+            if (group) {
                 for (const auto& p : profiles) {
                     if (p.enabled && p.parentId == group->id && p.action != L"group" &&
-                        !p.name.empty() && !p.executable.empty())
+                        !IsLockHunterProfile(p) && !p.name.empty() && !p.executable.empty())
                         visible.push_back(p);
                 }
             }
@@ -340,6 +453,23 @@ extern "C" HRESULT __stdcall LH_DllGetClassObject(REFCLSID clsid, REFIID riid, v
     if (IsEqualCLSID(clsid, CLSID_WinContextCommand)) scope = CommandScope::General;
     else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZip)) scope = CommandScope::SevenZip;
     else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZipZs)) scope = CommandScope::SevenZipZs;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextLockHunter)) scope = CommandScope::LockHunterDirect;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup0)) scope = CommandScope::UserGroup0;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup1)) scope = CommandScope::UserGroup1;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup2)) scope = CommandScope::UserGroup2;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup3)) scope = CommandScope::UserGroup3;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup4)) scope = CommandScope::UserGroup4;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup5)) scope = CommandScope::UserGroup5;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup6)) scope = CommandScope::UserGroup6;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup7)) scope = CommandScope::UserGroup7;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup8)) scope = CommandScope::UserGroup8;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup9)) scope = CommandScope::UserGroup9;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup10)) scope = CommandScope::UserGroup10;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup11)) scope = CommandScope::UserGroup11;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup12)) scope = CommandScope::UserGroup12;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup13)) scope = CommandScope::UserGroup13;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup14)) scope = CommandScope::UserGroup14;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextUserGroup15)) scope = CommandScope::UserGroup15;
     else return CLASS_E_CLASSNOTAVAILABLE;
     auto* factory = new (std::nothrow) WinContextClassFactory(scope);
     if (!factory) return E_OUTOFMEMORY;

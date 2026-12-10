@@ -88,11 +88,11 @@ jobs:
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "WinContext 1.1.1.0 - Windows x64 installer",
+            "WinContext 1.1.6.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
-            "3. Add an application profile or use Quick Add to detect supported applications.",
+            "3. Add profiles, use Ctrl / Shift to select multiple entries, and manage their groups or status in batches; or use Quick Add to detect supported applications.",
             "4. Click Install / Update Extension. Approve the Windows UAC prompt.",
             "5. To remove the extension, open the manager and click Uninstall Extension.",
             "6. Restart File Explorer if the menu does not appear or remains visible.",
@@ -103,7 +103,8 @@ jobs:
             "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "Windows 11 26H2 installation and the 7-Zip / 7-Zip ZS extraction flow have been manually verified; other configurations may need testing.",
+            "This build adds multi-selection, batch group assignment (including moving back to the standalone menu), batch enable/disable and batch deletion. It also preserves the selected profile's group after saving instead of briefly resetting the selector.",
+            "Manual Windows 11 validation of the Explorer menu behavior is recommended.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
@@ -119,25 +120,30 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish WinContext 1.1.1 GitHub Release
+      - name: Publish WinContext 1.1.6 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v1.1.1
-          name: WinContext 1.1.1.0 - Windows x64
+          tag: v1.1.6
+          name: WinContext 1.1.6.0 - Windows x64
           artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: false
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.1.0 is the first published general-purpose WinContext release with independently registered 7-Zip and 7-Zip ZS one-level Explorer flyouts.
+            WinContext 1.1.6.0 improves profile management with multi-select and batch operations, and fixes the group selector briefly resetting after save.
 
-            - Fixes the unsupported nested IExplorerCommand submenu layout.
-            - Adds archive creation, extraction, testing, and file-manager actions for 7-Zip and 7-Zip ZS.
-            - Increments the MSIX package version to 1.1.1.0 so it upgrades an existing 1.1.0.0 installation.
+            - Keeps LockHunter as a direct first-level Explorer command.
+            - Removes target executable paths from 7-Zip / 7-Zip ZS group containers; action profiles own their executables.
+            - Adds up to 16 user-created independent flyout groups with profile assignment in the manager.
+            - Avoids unsupported nested IExplorerCommand subcommands by registering each group as a separate Explorer root.
+            - Adds Ctrl / Shift multi-selection, select all / clear selection, batch group assignment, batch enable/disable, and batch deletion.
+            - Batch group assignment can move selected profiles into a custom group or back to the standalone WinContext menu.
+            - Restores the current profile's group selection after saving so the selector no longer flashes to an empty value.
+            - Increments the MSIX package version to 1.1.6.0 for reliable in-place upgrades.
             - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
-            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Installation and the 7-Zip / 7-Zip ZS extraction flow were manually verified on Windows 11 26H2.
+            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 validation is recommended.
 
             **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. This MSIX is signed with the project's self-signed test certificate.
