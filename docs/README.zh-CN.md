@@ -11,7 +11,9 @@
 
 用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。手动浏览选择 LockHunter 的 EXE，或使用“选目录…”指定其所在文件夹时，管理器会自动查找并识别 `LockHunter.exe`、`LockHunter64.exe` 或 `LockHunterPortable.exe`（包括便携版），预填菜单名称、`{selected}` 参数以及文件、文件夹、磁盘适用范围。
 
-## 当前版本：1.1.9.0（Windows x64）
+## 当前正式版：1.1.9.0（Windows x64）
+
+旧版右键菜单管理页面正在独立功能分支开发，尚未包含在 1.1.9.0 发布包中。
 
 当前版本已包含：
 - 分组容器也可以选择所属分组，支持将一个分组嵌套在另一个分组中。
@@ -110,6 +112,18 @@ https://github.com/Otakukisaragishintaro/WinContext
 [v0.1.4 Windows x64 原型下载](https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
 
 该版本仅用于验证原有 LockHunter 专用方案。请不要把它误认为已经支持任意程序的通用版本。
+
+## 旧版右键菜单管理（开发分支）
+
+开发中的第二个 GUI 页面与“新版菜单配置”分开，专门处理 Windows 传统右键菜单（通常位于“显示更多选项”中）：
+
+- 扫描 HKCU / HKLM 的 `Software\\Classes`，覆盖 32 位和 64 位注册表视图。
+- 识别常见的文件、文件夹、文件夹空白处、磁盘、桌面 Shell 动词，以及扩展名、文件类型 ProgID、SystemFileAssociations、Applications 和经典 `ContextMenuHandlers` 注册。
+- 支持搜索、类型筛选、查看菜单命令、注册表位置、图标和来源。
+- 对支持的注册项先备份完整子树，再隔离对应上下文注册项；可从备份恢复，避免覆盖后来重新创建的同名项。
+- 提供新增传统菜单项表单，可设置名称、EXE、参数及文件/文件夹/文件夹空白处/磁盘适用范围。新建项目写入当前用户 HKCU，并带有 WinContext 所有权标记。
+
+此页面只管理可识别的经典注册表菜单模型。Windows 11 新版第一层菜单、打包应用扩展、私有 COM 提供程序和系统内置 UI 不保证能通过统一接口列出；无法安全识别的条目只读，不强制删除。该功能仍需 Windows 实机测试后才能纳入正式版。
 
 ## 开发路线
 
