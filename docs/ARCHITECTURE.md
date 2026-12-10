@@ -104,11 +104,11 @@ Keep the current package identity during the first migration stage so existing v
 
 ## Context-menu inventory and management
 
-WinContext also needs a second product area: inspect and manage context-menu registrations already present on the machine. This is separate from the profile-driven command provider.
+WinContext includes a second product area, separate from the profile-driven command provider: inspect and manage known classic context-menu registrations already present on the machine. The dedicated page is part of the main manager UI and does not run inside Explorer.
 
 ### Inventory model
 
-Build a read-only inventory first. Each discovered entry should retain its exact source and enough metadata to explain what it is:
+The inventory enumerates known classic registry registration families in HKCU/HKLM and 32/64-bit views. Each discovered entry retains its exact source and enough metadata to explain what it is:
 
 - Display name and resolved indirect resource string when available.
 - Target context: file, extension-specific file type, directory, directory background, drive, desktop, or another known shell surface.
@@ -144,7 +144,7 @@ The GUI should have four primary pages:
 
 1. Quick Add — detected applications and curated presets, initially 7-Zip, 7-Zip ZS, and LockHunter. Offer one-click setup after validating the executable and show the exact menu actions being added.
 2. My Menu Items — user-defined profiles with add/edit, executable and icon pickers, argument templates, supported item types, multi-selection behavior, and enable/disable.
-3. System Menu Manager — searchable inventory, filters by context/source/application/status, details showing registration origin and resolved target, safe enable/disable where supported, and a read-only explanation for unsupported entries.
+3. Legacy Menu Manager — searchable classic registry inventory, filters by context/source/type/status, details showing registration origin and resolved target, reversible quarantine/restore where supported, and a create form for current-user classic Shell verbs.
 4. Backup & Restore — snapshots, diffs, per-operation rollback, and import/export.
 
 ### Detection and preset rules
@@ -161,8 +161,8 @@ The GUI should have four primary pages:
 1. Keep the current LockHunter prototype working; add regression coverage before changing its dispatch path.
 2. Implement versioned profiles, safe argument expansion, and a single shared IExplorerCommand provider.
 3. Add Quick Add detection and reviewed 7-Zip, 7-Zip ZS, and LockHunter presets.
-4. Add a read-only registry/package inventory with provenance and capability classification.
-5. Implement reversible actions only for registration types with verified Windows behavior; add backup, journal, and restore before enabling writes.
+4. Implement classic registry inventory with provenance and capability classification.
+5. Add reversible quarantine/restore and user-scoped classic Shell verb creation, with backup and journal before registry writes.
 6. Validate on supported Windows 11 builds, including clean install, upgrade from v0.1.x, uninstall, Explorer restart, and recovery from interrupted changes.
 
 The inventory and management engine must never run inside Explorer's COM callback. Keep Explorer callbacks fast and isolated from registry scanning, file-system traversal, backup creation, and UI operations.
@@ -176,15 +176,17 @@ Implemented in the feature branch:
 - The native manager supports add/edit/save/delete/enable/disable, executable and LockHunter-folder browsing, common Quick Add detection, executable-free group creation, and moving leaf profiles between groups.
 - Quick Add checks common Program Files paths and registered uninstall locations for 7-Zip and 7-Zip ZS; LockHunter common paths are also checked. Custom installations remain manually selectable.
 - Profile dispatch supports explicit item-type filtering, quoted arguments, per-item multi-selection, and selected-list mode.
-- The system inventory scans common 64-bit HKCU/HKLM Software\Classes shell-verb and context-menu-handler locations, including extension-specific registrations.
-- Supported registrations are backed up under HKCU\Software\WinContext\RegistryBackups before only the context-specific key is removed. A per-user journal maps the backup to its original location and supports restore without overwriting a newer key.
-- Native CI regression tests cover Windows argument quoting, executable-free group profile persistence, and registry backup/remove/restore behavior.
+- The legacy-menu page scans known HKCU/HKLM `Software\\Classes` registrations in both 32-bit and 64-bit views: common shell roots, extension-specific verbs/handlers, resolved file-type ProgIDs, SystemFileAssociations, Applications, and classic context-menu-handler roots.
+- Each menu record includes registry hive/view, parent path, name, context, registry type, command/COM identifiers, icon, ownership marker, and whether safe quarantine is supported.
+- Supported registrations are backed up under HKCU\\Software\\WinContext\\RegistryBackups before only the context-specific key is removed. A per-user journal records the source view and supports restore without overwriting a newer key.
+- The legacy page can create current-user classic Shell verbs for files, folders, folder background, and drives, using only `{selected}` / `{selected_list}` argument substitutions and a WinContext ownership marker.
+- Native CI regression tests cover Windows argument quoting, executable-free group profile persistence, classic menu creation, selected-path macro expansion, quarantine, and restore.
 
 Not yet implemented or not yet validated:
 - Profile import/export, a dedicated icon picker, and a full profile preview editor.
-- Complete discovery of packaged app extensions and every modern Windows 11 menu provider.
-- Bulk operations, backup cleanup UI, and a permanent-delete workflow.
-- Broader manual validation of all actions, all shell item types, upgrade paths from older prototypes, and third-party extension compatibility.
+- Complete discovery of packaged app extensions and every modern Windows 11 menu provider; the classic registry inventory is not a universal enumeration API.
+- Editing foreign registrations in place, bulk legacy-menu operations, backup cleanup UI, and permanent deletion.
+- Windows 11 manual validation of the new legacy page, custom classic verbs, all contexts, and third-party extension compatibility.
 
 The current menu inventory is deliberately limited to the registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
 
