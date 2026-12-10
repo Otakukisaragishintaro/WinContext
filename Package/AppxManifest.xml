@@ -49,6 +49,14 @@
                 Id="6b05a1d2-9d4c-4c1e-a162-7b5e39812043"
                 Path="ContextMenu.dll"
                 ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f71-2b6a-4a90-9c31-5f7a11200101"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f72-2b6a-4a90-9c31-5f7a11200102"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
             </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
@@ -58,16 +66,34 @@
               <desktop10:Verb
                 Id="WinContextFile"
                 Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb
+                Id="WinContextSevenZipFile"
+                Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb
+                Id="WinContextSevenZipZsFile"
+                Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Directory">
               <desktop10:Verb
                 Id="WinContextFolder"
                 Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb
+                Id="WinContextSevenZipFolder"
+                Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb
+                Id="WinContextSevenZipZsFolder"
+                Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Drive">
               <desktop10:Verb
                 Id="WinContextDrive"
                 Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb
+                Id="WinContextSevenZipDrive"
+                Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb
+                Id="WinContextSevenZipZsDrive"
+                Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>
