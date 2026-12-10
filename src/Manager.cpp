@@ -172,8 +172,6 @@ void RefreshList() {
     g_parentIds.push_back(L"");
     for (const auto& candidate : g_items) {
         if (candidate.action != L"group") continue;
-        const LRESULT index = SendMessageW(g_parentGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(candidate.name.c_str()));
-        if (index != CB_ERR && index != CB_ERRSPACE) g_parentIds.push_back(candidate.id);
         const LRESULT bulkIndex = SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(candidate.name.c_str()));
         if (bulkIndex != CB_ERR && bulkIndex != CB_ERRSPACE) g_bulkParentIds.push_back(candidate.id);
     }
@@ -186,6 +184,40 @@ void RefreshList() {
         if (selectedIndices.empty() && g_selected >= 0) SendMessageW(g_profiles, LB_SETSEL, TRUE, g_selected);
         SendMessageW(g_profiles, LB_SETCARETINDEX, g_selected, FALSE);
     } else g_selected = -1;
+}
+
+bool IsGroupWithin(const std::wstring& candidateId, const std::wstring& ancestorId) {
+    if (candidateId.empty() || ancestorId.empty()) return false;
+    std::wstring current = candidateId;
+    std::vector<std::wstring> visited;
+    for (size_t depth = 0; depth <= g_items.size(); ++depth) {
+        if (current == ancestorId) return true;
+        if (std::find(visited.begin(), visited.end(), current) != visited.end()) return true;
+        visited.push_back(current);
+        const auto found = std::find_if(g_items.begin(), g_items.end(), [&](const ToolProfile& item) {
+            return item.id == current && item.action == L"group";
+        });
+        if (found == g_items.end()) return false;
+        current = found->parentId;
+        if (current.empty()) return false;
+    }
+    return true;
+}
+
+void PopulateParentChoices(const ToolProfile& current) {
+    g_parentIds.clear();
+    SendMessageW(g_parentGroup, CB_RESETCONTENT, 0, 0);
+    SendMessageW(g_parentGroup, CB_ADDSTRING, 0,
+        reinterpret_cast<LPARAM>(L"不分组（显示在 WinContext 菜单）"));
+    g_parentIds.push_back(L"");
+    for (const auto& candidate : g_items) {
+        if (candidate.action != L"group") continue;
+        if (current.action == L"group" &&
+            (candidate.id == current.id || IsGroupWithin(candidate.id, current.id))) continue;
+        const LRESULT index = SendMessageW(g_parentGroup, CB_ADDSTRING, 0,
+            reinterpret_cast<LPARAM>(candidate.name.c_str()));
+        if (index != CB_ERR && index != CB_ERRSPACE) g_parentIds.push_back(candidate.id);
+    }
 }
 
 std::wstring BuiltinActionDescription(const ToolProfile& p) {
@@ -217,7 +249,8 @@ void ShowSelected() {
     EnableWindow(g_exe, !group);
     EnableWindow(g_args, !builtin);
     EnableWindow(g_extensions, !group);
-    EnableWindow(g_parentGroup, !group);
+    EnableWindow(g_parentGroup, TRUE);
+    PopulateParentChoices(p);
     const std::wstring actionDescription = BuiltinActionDescription(p);
     SetWindowTextW(g_args, builtin ? actionDescription.c_str() : p.arguments.c_str());
     EnableWindow(g_args, !builtin);
@@ -243,8 +276,8 @@ void ShowSelected() {
     ShowWindow(g_labelExtensions, showLeafOptions ? SW_SHOW : SW_HIDE);
     ShowWindow(g_extensions, showLeafOptions ? SW_SHOW : SW_HIDE);
     ShowWindow(g_listMode, showLeafOptions ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_labelParent, group ? SW_HIDE : SW_SHOW);
-    ShowWindow(g_parentGroup, group ? SW_HIDE : SW_SHOW);
+    ShowWindow(g_labelParent, SW_SHOW);
+    ShowWindow(g_parentGroup, SW_SHOW);
 
     LRESULT parentIndex = 0;
     for (size_t i = 0; i < g_parentIds.size(); ++i)
@@ -271,17 +304,23 @@ bool ReadFields(ToolProfile& p) {
         if (SendMessageW(g_drives, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileDrives;
     }
     p.passSelectionAsList = !group && SendMessageW(g_listMode, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    const LRESULT parentSelection = SendMessageW(g_parentGroup, CB_GETCURSEL, 0, 0);
+    if (parentSelection < 0 || parentSelection >= static_cast<LRESULT>(g_parentIds.size())) {
+        MessageBoxW(g_window, L"请选择有效的所属分组。", L"分组无效", MB_ICONWARNING);
+        return false;
+    }
+    p.parentId = g_parentIds[static_cast<size_t>(parentSelection)];
+    if (group && !p.parentId.empty() && IsGroupWithin(p.parentId, p.id)) {
+        MessageBoxW(g_window, L"不能将分组放入自身或自己的下级分组中。", L"分组层级冲突", MB_ICONWARNING);
+        return false;
+    }
     if (group) {
-        p.parentId.clear();
         if (p.name.empty()) {
             MessageBoxW(g_window, L"请填写分组名称。", L"信息不完整", MB_ICONWARNING);
             return false;
         }
         return true;
     }
-    const LRESULT parentSelection = SendMessageW(g_parentGroup, CB_GETCURSEL, 0, 0);
-    p.parentId = parentSelection >= 0 && parentSelection < static_cast<LRESULT>(g_parentIds.size())
-        ? g_parentIds[static_cast<size_t>(parentSelection)] : L"";
     if (p.name.empty() || p.executable.empty() || p.itemTypes == 0) {
         MessageBoxW(g_window, L"请填写菜单名称、程序路径，并至少选择一种生效范围。", L"信息不完整", MB_ICONWARNING);
         return false;
@@ -375,16 +414,28 @@ void ApplyBulkGroup() {
         return;
     }
     const std::wstring targetId = g_bulkParentIds[static_cast<size_t>(choice)];
+    size_t moved = 0, skipped = 0;
     for (int index : indices) {
         if (index < 0 || index >= static_cast<int>(g_items.size())) continue;
-        if (g_items[index].action == L"group") continue;
-        g_items[index].parentId = targetId;
+        auto& item = g_items[index];
+        if (item.action == L"group" && !targetId.empty() &&
+            (item.id == targetId || IsGroupWithin(targetId, item.id))) {
+            ++skipped;
+            continue;
+        }
+        item.parentId = targetId;
+        ++moved;
+    }
+    if (moved == 0) {
+        Status(L"所选分组会造成循环嵌套，未应用更改。");
+        return;
     }
     g_selected = indices.front();
     Persist();
     ClearProfileSelection();
     for (int index : indices) SendMessageW(g_profiles, LB_SETSEL, TRUE, index);
-    Status(L"已将选中的菜单项批量移动到目标分组。");
+    Status(L"已移动 " + std::to_wstring(moved) + L" 项；跳过 " +
+        std::to_wstring(skipped) + L" 个会造成循环嵌套的分组。");
 }
 
 void DeleteSelectedProfiles() {
