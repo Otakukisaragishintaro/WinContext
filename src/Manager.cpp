@@ -57,6 +57,9 @@ bool g_buildingLegacyPage = false;
 bool g_legacyPageActive = false;
 HWND g_legacySearch{}, g_legacyFilter{}, g_legacyList{}, g_legacyDetails{}, g_legacyStatus{};
 HWND g_legacyName{}, g_legacyExe{}, g_legacyArgs{};
+HWND g_legacyIntro{}, g_legacySearchLabel{}, g_legacySectionTitle{};
+HWND g_legacyNameLabel{}, g_legacyExeLabel{}, g_legacyArgsLabel{}, g_legacyArgsHint{};
+HWND g_legacyScopeLabel{}, g_legacyAddHint{};
 std::vector<MenuEntry> g_systemEntries;
 std::vector<size_t> g_visibleMenuEntryIndices;
 MenuInventorySummary g_inventorySummary{};
@@ -175,20 +178,53 @@ void LayoutMainWindow(HWND hwnd) {
     move(GetDlgItem(hwnd, IDC_ADD_GROUP), margin + 310, bottomY, 110, 34);
     move(g_status, margin, height - 28, width - margin * 2, 22);
 
-    // The legacy page is laid out independently; keep the inventory and detail
-    // panes usable when the user resizes the manager window.
+    // The classic-menu page uses a dedicated responsive layout. Labels are
+    // placed on their own line above the edit controls; the add button sits in
+    // its own footer row so it cannot cover or overlap the argument editor.
+    const int sectionY = (std::max)(340, height - 340);
+    const int listBottom = sectionY - 48;
+    const int legacyListHeight = (std::max)(150, listBottom - 116);
     const int legacyListWidth = (std::max)(360, (width - 70) / 2);
     const int legacyDetailsX = margin + legacyListWidth + 20;
     const int legacyDetailsWidth = (std::max)(300, width - legacyDetailsX - margin);
+    const int actionY = sectionY - 36;
+    const int availableWidth = (std::max)(600, width - margin * 2);
+    const int nameWidth = (std::max)(250, availableWidth / 3);
+    const int exeX = margin + nameWidth + 24;
     const int browseX = width - margin - 90;
+    const int exeWidth = (std::max)(160, browseX - exeX - 8);
+
+    move(g_legacyIntro, margin, 48, width - margin * 2, 28);
+    move(g_legacySearchLabel, margin, 84, 44, 24);
     move(g_legacySearch, 72, 80, 330, 28);
     move(g_legacyFilter, 418, 80, 230, 180);
-    move(g_legacyList, margin, 116, legacyListWidth, 330);
-    move(g_legacyDetails, legacyDetailsX, 116, legacyDetailsWidth, 330);
-    move(g_legacyName, 90, 528, 300, 28);
-    move(g_legacyExe, 480, 528, (std::max)(180, browseX - 490), 28);
-    move(GetDlgItem(hwnd, IDC_LEGACY_BROWSE), browseX, 528, 90, 28);
-    move(g_legacyArgs, 90, 568, width - 110, 28);
+    move(g_legacyList, margin, 116, legacyListWidth, legacyListHeight);
+    move(g_legacyDetails, legacyDetailsX, 116, legacyDetailsWidth, legacyListHeight);
+
+    move(GetDlgItem(hwnd, IDC_LEGACY_REFRESH), margin, actionY, 100, 30);
+    move(GetDlgItem(hwnd, IDC_LEGACY_DISABLE), margin + 112, actionY, 178, 30);
+    move(GetDlgItem(hwnd, IDC_LEGACY_RESTORE), margin + 302, actionY, 110, 30);
+    move(GetDlgItem(hwnd, IDC_LEGACY_ELEVATE), margin + 424, actionY, 110, 30);
+
+    move(g_legacySectionTitle, margin, sectionY, width - margin * 2, 24);
+    move(g_legacyNameLabel, margin, sectionY + 30, nameWidth, 20);
+    move(g_legacyName, margin, sectionY + 50, nameWidth, 28);
+    move(g_legacyExeLabel, exeX, sectionY + 30, exeWidth + 98, 20);
+    move(g_legacyExe, exeX, sectionY + 50, exeWidth, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_BROWSE), browseX, sectionY + 50, 90, 28);
+
+    move(g_legacyArgsLabel, margin, sectionY + 88, 110, 20);
+    move(g_legacyArgsHint, margin + 112, sectionY + 88, width - margin * 2 - 112, 20);
+    move(g_legacyArgs, margin, sectionY + 110, width - margin * 2, 30);
+
+    move(g_legacyScopeLabel, margin, sectionY + 150, 90, 22);
+    move(GetDlgItem(hwnd, IDC_LEGACY_FILES), margin + 94, sectionY + 148, 76, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_FOLDERS), margin + 178, sectionY + 148, 92, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_BACKGROUND), margin + 278, sectionY + 148, 142, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_DRIVES), margin + 428, sectionY + 148, 76, 28);
+
+    move(g_legacyAddHint, margin, sectionY + 192, width - margin * 2 - 190, 34);
+    move(GetDlgItem(hwnd, IDC_LEGACY_ADD), width - margin - 176, sectionY + 190, 176, 36);
     move(g_legacyStatus, margin, height - 28, width - margin * 2, 22);
 }
 
@@ -1275,36 +1311,49 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 520, 510, 116, 34, IDC_UNINSTALL);
         g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 700, 1100, 22, IDC_STATUS);
 
-        // Create a second control set in the same top-level window. This is a
-        // real page switch, not a nested dialog, and keeps both editors separate.
+        // Create a second control set in the same top-level window. The legacy
+        // page is laid out as a searchable inventory followed by a clearly
+        // labelled add form; labels never share the edit controls' row.
         g_buildingLegacyPage = true;
-        Control(0, L"STATIC", L"旧版右键菜单：扫描传统注册表 Shell 动词和 COM 处理器；可查看来源、隔离并恢复，也可新建传统菜单项。", SS_LEFT, 20, 48, 1100, 30, 0);
-        Control(0, L"STATIC", L"搜索", SS_LEFT, 20, 84, 48, 24, 0);
+        g_legacyIntro = Control(0, L"STATIC",
+            L"管理传统右键菜单（通常显示在“显示更多选项”中）。选择左侧条目查看来源和命令；无法安全识别的项目仅供查看。",
+            SS_LEFT | SS_NOPREFIX, 20, 48, 1100, 28, 0);
+        g_legacySearchLabel = Control(0, L"STATIC", L"搜索菜单", SS_LEFT, 20, 84, 48, 24, 0);
         g_legacySearch = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 72, 80, 330, 28, IDC_LEGACY_SEARCH);
         g_legacyFilter = Control(0, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 418, 80, 230, 180, IDC_LEGACY_FILTER);
         const wchar_t* legacyFilters[] = { L"全部注册项", L"当前有效", L"已隔离", L"传统 Shell 命令", L"COM 处理器", L"只读项目", L"WinContext 添加" };
         for (const auto* filter : legacyFilters) SendMessageW(g_legacyFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(filter));
         SendMessageW(g_legacyFilter, CB_SETCURSEL, 0, 0);
-        g_legacyList = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 116, 450, 330, IDC_LEGACY_LIST);
-        g_legacyDetails = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 490, 116, 640, 330, IDC_LEGACY_DETAILS);
-        Control(0, L"BUTTON", L"刷新扫描", BS_PUSHBUTTON | WS_TABSTOP, 20, 456, 100, 30, IDC_LEGACY_REFRESH);
-        Control(0, L"BUTTON", L"隔离所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 132, 456, 178, 30, IDC_LEGACY_DISABLE);
-        Control(0, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 322, 456, 110, 30, IDC_LEGACY_RESTORE);
-        Control(0, L"BUTTON", L"管理员模式", BS_PUSHBUTTON | WS_TABSTOP, 444, 456, 110, 30, IDC_LEGACY_ELEVATE);
-        Control(0, L"STATIC", L"添加新的传统右键菜单项（注册在当前用户 HKCU，可随时从左侧列表隔离 / 恢复）", SS_LEFT, 20, 500, 1100, 22, 0);
-        Control(0, L"STATIC", L"菜单名称", SS_LEFT, 20, 532, 66, 24, 0);
-        g_legacyName = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 90, 528, 300, 28, IDC_LEGACY_NAME);
-        Control(0, L"STATIC", L"目标 EXE", SS_LEFT, 410, 532, 64, 24, 0);
-        g_legacyExe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 480, 528, 490, 28, IDC_LEGACY_EXE);
-        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 980, 528, 90, 28, IDC_LEGACY_BROWSE);
-        Control(0, L"STATIC", L"参数（{selected} 单项；{selected_list} 多选；空白处传当前目录）", SS_LEFT, 20, 572, 390, 24, 0);
-        g_legacyArgs = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 90, 568, 980, 28, IDC_LEGACY_ARGS);
-        Control(0, L"STATIC", L"适用范围：", SS_LEFT, 20, 610, 82, 24, 0);
-        Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 108, 610, 72, 24, IDC_LEGACY_FILES);
-        Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 190, 610, 84, 24, IDC_LEGACY_FOLDERS);
-        Control(0, L"BUTTON", L"文件夹空白处", BS_AUTOCHECKBOX | WS_TABSTOP, 284, 610, 122, 24, IDC_LEGACY_BACKGROUND);
-        Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 416, 610, 72, 24, IDC_LEGACY_DRIVES);
-        Control(0, L"BUTTON", L"添加到旧版菜单", BS_DEFPUSHBUTTON | WS_TABSTOP, 20, 650, 160, 34, IDC_LEGACY_ADD);
+        g_legacyList = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 116, 450, 250, IDC_LEGACY_LIST);
+        g_legacyDetails = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 490, 116, 640, 250, IDC_LEGACY_DETAILS);
+        Control(0, L"BUTTON", L"刷新扫描", BS_PUSHBUTTON | WS_TABSTOP, 20, 376, 100, 30, IDC_LEGACY_REFRESH);
+        Control(0, L"BUTTON", L"隔离所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 132, 376, 178, 30, IDC_LEGACY_DISABLE);
+        Control(0, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 322, 376, 110, 30, IDC_LEGACY_RESTORE);
+        Control(0, L"BUTTON", L"管理员模式", BS_PUSHBUTTON | WS_TABSTOP, 444, 376, 110, 30, IDC_LEGACY_ELEVATE);
+
+        g_legacySectionTitle = Control(0, L"STATIC", L"新增传统右键菜单项", SS_LEFT, 20, 440, 1100, 24, 0);
+        g_legacyNameLabel = Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 20, 470, 320, 20, 0);
+        g_legacyName = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 20, 490, 320, 28, IDC_LEGACY_NAME);
+        g_legacyExeLabel = Control(0, L"STATIC", L"目标程序（EXE 完整路径）", SS_LEFT, 364, 470, 600, 20, 0);
+        g_legacyExe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 364, 490, 600, 28, IDC_LEGACY_EXE);
+        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 980, 490, 90, 28, IDC_LEGACY_BROWSE);
+
+        g_legacyArgsLabel = Control(0, L"STATIC", L"启动参数模板", SS_LEFT, 20, 530, 110, 20, 0);
+        g_legacyArgsHint = Control(0, L"STATIC",
+            L"{selected} = 单个选中路径；{selected_list} = 多选路径列表；文件夹空白处的 {selected} = 当前目录",
+            SS_LEFT | SS_NOPREFIX, 136, 530, 930, 20, 0);
+        g_legacyArgs = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 20, 552, 1050, 30, IDC_LEGACY_ARGS);
+
+        g_legacyScopeLabel = Control(0, L"STATIC", L"菜单出现位置", SS_LEFT, 20, 590, 90, 22, 0);
+        Control(0, L"BUTTON", L"文件右键", BS_AUTOCHECKBOX | WS_TABSTOP, 114, 588, 94, 28, IDC_LEGACY_FILES);
+        Control(0, L"BUTTON", L"文件夹右键", BS_AUTOCHECKBOX | WS_TABSTOP, 216, 588, 112, 28, IDC_LEGACY_FOLDERS);
+        Control(0, L"BUTTON", L"文件夹空白处", BS_AUTOCHECKBOX | WS_TABSTOP, 336, 588, 142, 28, IDC_LEGACY_BACKGROUND);
+        Control(0, L"BUTTON", L"磁盘右键", BS_AUTOCHECKBOX | WS_TABSTOP, 486, 588, 94, 28, IDC_LEGACY_DRIVES);
+
+        g_legacyAddHint = Control(0, L"STATIC",
+            L"新项目只写入当前用户注册表；创建后可在上方列表中搜索、隔离或恢复。",
+            SS_LEFT | SS_NOPREFIX, 20, 632, 850, 32, 0);
+        Control(0, L"BUTTON", L"添加到旧版菜单", BS_DEFPUSHBUTTON | WS_TABSTOP, 900, 630, 170, 36, IDC_LEGACY_ADD);
         g_legacyStatus = Control(0, L"STATIC", L"切换到本页后扫描当前系统的传统菜单注册项。", SS_LEFT, 20, 704, 1100, 22, 0);
         g_buildingLegacyPage = false;
 
