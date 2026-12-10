@@ -109,8 +109,10 @@ jobs:
             "",
             "This MSIX uses a self-signed project test certificate; review the included certificate prompt before installation.",
             "Nested groups are supported to eight logical levels. Explorer displays nested leaf actions in the top-level group's single flyout with a Parent / Child / Action path.",
-            "The About window displays the version, MIT license, and GitHub repository; use Open GitHub Repository to visit the project.",
-            "The nested-group behavior has been manually tested and confirmed by the project tester.",
+            "The About window displays the version, WNCAL 1.0 license, and GitHub repository; use Open GitHub Repository to visit the project.",
+            "The nested-group behavior has been manually tested and confirmed by the project tester.
+
+**Source license:** Non-commercial reuse must credit Otakukisaragishintaro and link to https://github.com/Otakukisaragishintaro/WinContext. Resale, paid redistribution, and commercial use are prohibited without prior written permission. See LICENSE.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "INSTALLATION.txt") $instructions
@@ -140,10 +142,10 @@ jobs:
           body: |
             WinContext 1.1.9.0 completes the open-source project documentation and adds an About window with a direct GitHub repository link. It retains the nested-group behavior manually tested in 1.1.8.0.
 
-            - Adds a native About window showing WinContext, version 1.1.9.0, the MIT license, and the canonical GitHub repository URL.
+            - Adds a native About window showing WinContext, version 1.1.9.0, the WNCAL 1.0 license, and the canonical GitHub repository URL.
             - Adds an Open GitHub Repository button to the About window.
             - Documents source modules, profile storage, safe argument handling, registry backup/restore, nested-group constraints, build steps, and contribution guidelines.
-            - Includes English and Chinese README files, the changelog, contribution guide, architecture notes, build guide, and MIT license in the release ZIP.
+            - Includes English and Chinese README files, the changelog, contribution guide, architecture notes, build guide, and WNCAL 1.0 license in the release ZIP.
             - Preserves nested group containers, current-parent display, self/descendant exclusion, eight-level hierarchy validation, cycle rejection, and path-prefixed flattened Explorer flyouts.
             - Preserves batch group assignment, multi-select, batch enable/disable, batch deletion, LockHunter's direct command, and 7-Zip / 7-Zip ZS actions.
             - Increments the MSIX package version to 1.1.9.0 for reliable in-place upgrades.
