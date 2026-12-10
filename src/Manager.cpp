@@ -27,7 +27,9 @@ enum : int {
     IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028, IDC_BULK_GROUP_LABEL = 1029, IDC_ABOUT = 1030,
     IDC_ABOUT_GITHUB = 1031, IDC_ABOUT_CLOSE = 1032
 };
+// Keep this display version aligned with Package/AppxManifest.xml and the Git tag.
 constexpr wchar_t kWinContextVersion[] = L"1.1.9.0";
+// Canonical public project URL used by the About window and its launch button.
 constexpr wchar_t kWinContextRepository[] = L"https://github.com/Otakukisaragishintaro/WinContext";
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{}, g_aboutWindow{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{}, g_parentGroup{};
