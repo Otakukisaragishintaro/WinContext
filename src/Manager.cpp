@@ -267,19 +267,44 @@ void ToggleSelected() {
     ShowSelected();
 }
 
+bool IsKnownLockHunterExecutable(const std::wstring& path) {
+    const size_t slash = path.find_last_of(L"\\/");
+    const std::wstring filename = slash == std::wstring::npos ? path : path.substr(slash + 1);
+    return _wcsicmp(filename.c_str(), L"LockHunter.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunter64.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunterPortable.exe") == 0;
+}
+
+void ApplyDetectedProgramDefaults(const std::wstring& executable) {
+    if (!IsKnownLockHunterExecutable(executable)) return;
+
+    // Portable copies are not registered in the uninstall registry. Selecting
+    // the actual LockHunter executable is enough to configure a usable profile.
+    SetWindowTextW(g_name, L"使用 LockHunter 检查占用");
+    SetWindowTextW(g_args, L"{selected}");
+    SetWindowTextW(g_extensions, L"");
+    SendMessageW(g_files, BM_SETCHECK, BST_CHECKED, 0);
+    SendMessageW(g_folders, BM_SETCHECK, BST_CHECKED, 0);
+    SendMessageW(g_drives, BM_SETCHECK, BST_CHECKED, 0);
+    SendMessageW(g_listMode, BM_SETCHECK, BST_UNCHECKED, 0);
+    Status(L"已识别 LockHunter（包括便携版）：已自动填写菜单名称、参数和适用范围；点击“保存修改”即可。");
+}
+
 void BrowseExecutable() {
     IFileOpenDialog* dialog = nullptr;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
     COMDLG_FILTERSPEC filter{ L"应用程序 (*.exe)", L"*.exe" };
     dialog->SetFileTypes(1, &filter);
-    dialog->SetTitle(L"选择要添加到右键菜单的程序");
+    dialog->SetTitle(L"选择程序 EXE；选择 LockHunter.exe / LockHunter64.exe 可自动适配便携版");
     dialog->SetOptions(FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
     if (SUCCEEDED(dialog->Show(g_window))) {
         IShellItem* item = nullptr;
         if (SUCCEEDED(dialog->GetResult(&item))) {
             PWSTR path = nullptr;
             if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-                SetWindowTextW(g_exe, path);
+                const std::wstring selectedPath(path);
+                SetWindowTextW(g_exe, selectedPath.c_str());
+                ApplyDetectedProgramDefaults(selectedPath);
                 CoTaskMemFree(path);
             }
             item->Release();
