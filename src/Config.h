@@ -29,3 +29,4 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles);
 bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& selectedPaths, DWORD* errorCode = nullptr);
 std::wstring QuoteWindowsArgument(const std::wstring& value);
 bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path);
+bool IsArchivePath(const std::wstring& path);
