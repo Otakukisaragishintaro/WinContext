@@ -28,6 +28,10 @@ int wmain() {
     ok &= Check(QuoteWindowsArgument(L"tail\\") == L"\"tail\\\\\"", L"trailing backslash quoting");
     ok &= Check(QuoteWindowsArgument(L"a\"b") == L"\"a\\\"b\"", L"embedded quote escaping");
     ok &= Check(QuoteWindowsArgument(L"C:\\测试\\文件.txt") == L"\"C:\\测试\\文件.txt\"", L"Unicode path quoting");
+    ok &= Check(IsArchivePath(L"C:\\archives\\sample.7z"), L"7z archive detection");
+    ok &= Check(IsArchivePath(L"C:\\archives\\sample.ZIP"), L"case-insensitive zip detection");
+    ok &= Check(IsArchivePath(L"C:\\archives\\sample.tar.gz"), L"compound archive extension detection");
+    ok &= Check(!IsArchivePath(L"C:\\archives\\notes.txt"), L"ordinary file is not an archive");
     if (!ok) return 1;
 
     const std::wstring root = L"Software\\Classes\\WinContext.Test";
