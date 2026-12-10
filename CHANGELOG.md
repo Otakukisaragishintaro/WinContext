@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — cascading 7-Zip actions
+
+- Replace the 7-Zip and 7-Zip ZS single-launch Quick Add entries with nested action menus.
+- Add archive creation in 7z and ZIP formats, extraction here, extraction to an archive-named folder, and opening an archive in the file manager.
+- Detect archive extensions so extraction/open actions are shown only for archive selections.
+- Migrate the exact legacy Quick Add launcher profiles without deleting user-created profiles.
+- Add regression coverage for common archive extension recognition. Windows Explorer runtime verification is still pending.
+
 ## Unreleased — WinContext generalization
 
 - Rename the product concept from a LockHunter-only Explorer menu helper to WinContext, a general Windows 11 context-menu extension manager.
