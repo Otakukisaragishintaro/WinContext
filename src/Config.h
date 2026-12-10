@@ -18,6 +18,8 @@ struct ToolProfile {
     std::wstring executable;
     std::wstring icon;
     std::wstring arguments;
+    // Optional semicolon-separated suffix filter for files; empty means all files.
+    std::wstring fileExtensions;
     DWORD itemTypes = ProfileFiles | ProfileDirectories;
     bool enabled = true;
     bool passSelectionAsList = false;
@@ -30,3 +32,4 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
 std::wstring QuoteWindowsArgument(const std::wstring& value);
 bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path);
 bool IsArchivePath(const std::wstring& path);
+bool IsProfileFileExtensionAllowed(const ToolProfile& profile, const std::wstring& path);

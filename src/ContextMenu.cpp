@@ -36,6 +36,7 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
             : (isFolder ? ((profile.itemTypes & ProfileDirectories) != 0)
                         : ((profile.itemTypes & ProfileFiles) != 0));
         if (!supported) return false;
+        if (!isDrive && !isFolder && !IsProfileFileExtensionAllowed(profile, path)) return false;
     }
     return true;
 }
@@ -157,7 +158,7 @@ public:
                     IShellItem* item = nullptr;
                     PWSTR path = nullptr;
                     actionMatches = SUCCEEDED(selection->GetItemAt(0, &item)) && item &&
-                        SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path && IsArchivePath(path);
+                        SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path && IsProfileFileExtensionAllowed(profile, path);
                     if (path) CoTaskMemFree(path);
                     if (item) item->Release();
                 }

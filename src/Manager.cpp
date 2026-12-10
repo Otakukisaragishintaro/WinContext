@@ -21,10 +21,10 @@ enum : int {
     IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
-    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019
 };
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
-HWND g_files{}, g_folders{}, g_drives{}, g_listMode{};
+HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{};
 std::vector<ToolProfile> g_items;
 int g_selected = -1;
 bool g_loading = false;
@@ -108,6 +108,7 @@ void ShowSelected() {
     SetWindowTextW(g_name, p.name.c_str());
     SetWindowTextW(g_exe, p.executable.c_str());
     SetWindowTextW(g_args, p.arguments.c_str());
+    SetWindowTextW(g_extensions, p.fileExtensions.c_str());
     SendMessageW(g_files, BM_SETCHECK, (p.itemTypes & ProfileFiles) ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g_folders, BM_SETCHECK, (p.itemTypes & ProfileDirectories) ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g_drives, BM_SETCHECK, (p.itemTypes & ProfileDrives) ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -116,11 +117,12 @@ void ShowSelected() {
 }
 
 bool ReadFields(ToolProfile& p) {
-    wchar_t name[512]{}, exe[32768]{}, args[8192]{};
+    wchar_t name[512]{}, exe[32768]{}, args[8192]{}, extensions[4096]{};
     GetWindowTextW(g_name, name, _countof(name));
     GetWindowTextW(g_exe, exe, _countof(exe));
     GetWindowTextW(g_args, args, _countof(args));
-    p.name = name; p.executable = exe; p.arguments = args;
+    GetWindowTextW(g_extensions, extensions, _countof(extensions));
+    p.name = name; p.executable = exe; p.arguments = args; p.fileExtensions = extensions;
     p.itemTypes = 0;
     if (SendMessageW(g_files, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileFiles;
     if (SendMessageW(g_folders, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileDirectories;
@@ -323,16 +325,19 @@ bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
     group.itemTypes = itemTypes;
     g_items.push_back(group);
 
-    struct ActionPreset { const wchar_t* suffix; const wchar_t* title; const wchar_t* action; DWORD types; };
+    struct ActionPreset { const wchar_t* suffix; const wchar_t* title; const wchar_t* action; DWORD types; const wchar_t* extensions; };
+    const wchar_t* standardArchives = L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001";
+    const wchar_t* zsArchives = L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001;.zst;.tzst";
+    const wchar_t* archiveExtensions = (name == L"7-Zip ZS") ? zsArchives : standardArchives;
     const ActionPreset actions[] = {
-        { L"add-dialog", L"添加到压缩包…", L"7z-add-dialog", ProfileFiles | ProfileDirectories },
-        { L"add7z", L"添加到“文件名.7z”", L"7z-add-7z", ProfileFiles | ProfileDirectories },
-        { L"addzip", L"压缩为“文件名.zip”", L"7z-add-zip", ProfileFiles | ProfileDirectories },
-        { L"extract-dialog", L"解压文件…", L"7z-extract-dialog", ProfileFiles },
-        { L"extract-here", L"解压到此处", L"7z-extract-here", ProfileFiles },
-        { L"extract-folder", L"解压到“文件名”文件夹", L"7z-extract-folder", ProfileFiles },
-        { L"test", L"测试压缩包", L"7z-test", ProfileFiles },
-        { L"open", L"打开压缩包", L"7z-open", ProfileFiles }
+        { L"add-dialog", L"添加到压缩包…", L"7z-add-dialog", ProfileFiles | ProfileDirectories, L"" },
+        { L"add7z", L"添加到“文件名.7z”", L"7z-add-7z", ProfileFiles | ProfileDirectories, L"" },
+        { L"addzip", L"压缩为“文件名.zip”", L"7z-add-zip", ProfileFiles | ProfileDirectories, L"" },
+        { L"extract-dialog", L"解压文件…", L"7z-extract-dialog", ProfileFiles, archiveExtensions },
+        { L"extract-here", L"解压到此处", L"7z-extract-here", ProfileFiles, archiveExtensions },
+        { L"extract-folder", L"解压到“文件名”文件夹", L"7z-extract-folder", ProfileFiles, archiveExtensions },
+        { L"test", L"测试压缩包", L"7z-test", ProfileFiles, archiveExtensions },
+        { L"open", L"打开压缩包", L"7z-open", ProfileFiles, archiveExtensions }
     };
     for (const auto& action : actions) {
         ToolProfile child;
@@ -342,6 +347,7 @@ bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
         child.executable = exe;
         child.action = action.action;
         child.itemTypes = action.types;
+        child.fileExtensions = action.extensions;
         g_items.push_back(std::move(child));
     }
     added = true;
@@ -613,16 +619,18 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_files = Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 280, 70, 24, IDC_FILES);
         g_folders = Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 430, 280, 90, 24, IDC_FOLDERS);
         g_drives = Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 536, 280, 70, 24, IDC_DRIVES);
-        g_listMode = Control(0, L"BUTTON", L"将多选路径作为一个参数列表传递（需使用 {selected_list}）", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 318, 480, 24, IDC_LISTMODE);
-        Control(0, L"BUTTON", L"添加", BS_PUSHBUTTON | WS_TABSTOP, 20, 472, 82, 32, IDC_ADD);
-        Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 472, 100, 32, IDC_SAVE);
-        Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 472, 102, 32, IDC_DELETE);
-        Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 344, 376, 112, 32, IDC_TOGGLE);
-        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 470, 376, 150, 32, IDC_QUICK);
-        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 634, 376, 160, 32, IDC_SCAN);
-        Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 344, 430, 150, 32, IDC_INSTALL);
-        Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 510, 430, 110, 32, IDC_UNINSTALL);
-        g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 526, 820, 24, IDC_STATUS);
+        Control(0, L"STATIC", L"文件后缀限制（可选；留空表示所有文件；用分号分隔，例如 .zip;.7z;.tar.gz）", SS_LEFT, 344, 312, 520, 22, 0);
+        g_extensions = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 344, 336, 500, 26, IDC_EXTENSIONS);
+        g_listMode = Control(0, L"BUTTON", L"将多选路径作为一个参数列表传递（需使用 {selected_list}）", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 374, 480, 24, IDC_LISTMODE);
+        Control(0, L"BUTTON", L"添加", BS_PUSHBUTTON | WS_TABSTOP, 20, 496, 82, 32, IDC_ADD);
+        Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 496, 100, 32, IDC_SAVE);
+        Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 496, 102, 32, IDC_DELETE);
+        Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 344, 414, 112, 32, IDC_TOGGLE);
+        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 470, 414, 150, 32, IDC_QUICK);
+        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 634, 414, 160, 32, IDC_SCAN);
+        Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 344, 458, 150, 32, IDC_INSTALL);
+        Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 510, 458, 110, 32, IDC_UNINSTALL);
+        g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 556, 820, 24, IDC_STATUS);
         SendMessageW(g_files, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_folders, BM_SETCHECK, BST_CHECKED, 0);
         LoadProfiles(g_items);
@@ -668,7 +676,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
     HWND window = CreateWindowExW(0, wc.lpszClassName, L"WinContext 管理器",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 900, 640,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 900, 690,
         nullptr, nullptr, instance, nullptr);
     if (!window) { CoUninitialize(); return 1; }
     ShowWindow(window, show);

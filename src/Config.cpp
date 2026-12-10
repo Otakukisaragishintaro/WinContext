@@ -124,11 +124,27 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         p.executable = ReadString(section.c_str(), L"Executable", L"", path);
         p.icon = ReadString(section.c_str(), L"Icon", L"", path);
         p.arguments = ReadString(section.c_str(), L"Arguments", L"{selected}", path);
+        p.fileExtensions = ReadString(section.c_str(), L"FileExtensions", L"", path);
         p.itemTypes = static_cast<DWORD>(GetPrivateProfileIntW(section.c_str(), L"ItemTypes", ProfileFiles | ProfileDirectories, path.c_str()));
         p.enabled = ReadBool(section.c_str(), L"Enabled", true, path);
         p.passSelectionAsList = ReadBool(section.c_str(), L"PassSelectionAsList", false, path);
         if (!p.id.empty() && !p.name.empty() && !p.executable.empty())
             profiles.push_back(std::move(p));
+    }
+
+    // Upgrade existing 7-Zip presets in memory so their suffix rules appear
+    // in the manager and work immediately without requiring users to re-add them.
+    for (auto& p : profiles) {
+        const bool archiveAction = p.action == L"7z-extract-dialog" || p.action == L"7z-extract-here" ||
+            p.action == L"7z-extract-folder" || p.action == L"7z-test" || p.action == L"7z-open";
+        if (!archiveAction || !p.fileExtensions.empty()) continue;
+        const auto parent = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
+            return candidate.id == p.parentId && candidate.action == L"group";
+        });
+        const bool zstandard = parent != profiles.end() && parent->name == L"7-Zip ZS";
+        p.fileExtensions = zstandard
+            ? L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001;.zst;.tzst"
+            : L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001";
     }
     return true;
 }
@@ -153,6 +169,7 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
         ok = (WritePrivateProfileStringW(section.c_str(), L"Executable", p.executable.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Icon", p.icon.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Arguments", p.arguments.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"FileExtensions", p.fileExtensions.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"ItemTypes", std::to_wstring(p.itemTypes).c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Enabled", p.enabled ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"PassSelectionAsList", p.passSelectionAsList ? L"1" : L"0", temp.c_str()) != FALSE) && ok;
@@ -165,14 +182,54 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
     return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
 }
 
-bool IsArchivePath(const std::wstring& path) {
-    const size_t dot = path.find_last_of(L'.');
-    if (dot == std::wstring::npos) return false;
-    std::wstring ext = path.substr(dot);
-    for (auto& ch : ext) ch = static_cast<wchar_t>(towlower(ch));
-    static const wchar_t* known[] = { L".7z", L".zip", L".rar", L".tar", L".gz", L".bz2", L".xz", L".wim", L".iso", L".cab", L".arj", L".z", L".lz", L".lzma", L".lzh", L".chm", L".rpm", L".deb", L".vhd", L".vhdx", L".001" };
-    for (const auto* candidate : known) if (ext == candidate) return true;
+namespace {
+std::wstring Lowercase(std::wstring value) {
+    for (auto& ch : value) ch = static_cast<wchar_t>(towlower(ch));
+    return value;
+}
+
+bool HasListedSuffix(const std::wstring& path, const std::wstring& list) {
+    const size_t slash = path.find_last_of(L"\\/");
+    const std::wstring filename = Lowercase(slash == std::wstring::npos ? path : path.substr(slash + 1));
+    size_t start = 0;
+    while (start < list.size()) {
+        while (start < list.size() && (list[start] == L';' || list[start] == L',' || iswspace(list[start]))) ++start;
+        size_t end = start;
+        while (end < list.size() && list[end] != L';' && list[end] != L',' && !iswspace(list[end])) ++end;
+        if (end > start) {
+            std::wstring suffix = Lowercase(list.substr(start, end - start));
+            if (!suffix.empty() && suffix.front() != L'.') suffix.insert(suffix.begin(), L'.');
+            const bool valid = suffix.size() > 1 &&
+                suffix.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos;
+            if (valid && filename.size() >= suffix.size() &&
+                filename.compare(filename.size() - suffix.size(), suffix.size(), suffix) == 0)
+                return true;
+        }
+        start = end;
+    }
     return false;
+}
+}
+
+bool IsArchivePath(const std::wstring& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    static const std::wstring known =
+        L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001;.zst;.tzst";
+    return HasListedSuffix(path, known);
+}
+
+bool IsProfileFileExtensionAllowed(const ToolProfile& profile, const std::wstring& path) {
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    if (profile.fileExtensions.empty()) {
+        if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" ||
+            profile.action == L"7z-extract-folder" || profile.action == L"7z-test" ||
+            profile.action == L"7z-open")
+            return IsArchivePath(path); // Backward compatibility for existing presets.
+        return true;
+    }
+    return HasListedSuffix(path, profile.fileExtensions);
 }
 
 bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path) {
@@ -180,7 +237,8 @@ bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path
     if (attributes == INVALID_FILE_ATTRIBUTES) return false;
     if (PathIsRootW(path.c_str())) return (profile.itemTypes & ProfileDrives) != 0;
     if (attributes & FILE_ATTRIBUTE_DIRECTORY) return (profile.itemTypes & ProfileDirectories) != 0;
-    return (profile.itemTypes & ProfileFiles) != 0;
+    if ((profile.itemTypes & ProfileFiles) == 0) return false;
+    return IsProfileFileExtensionAllowed(profile, path);
 }
 
 bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& selectedPaths, DWORD* errorCode) {
@@ -219,7 +277,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
         if (profile.action == L"7z-open") {
             const size_t exeSlash = tool.find_last_of(L"\\/");
             tool = (exeSlash == std::wstring::npos ? std::wstring{} : tool.substr(0, exeSlash + 1)) + L"7zFM.exe";
-            if (accepted.size() != 1 || !IsArchivePath(selected)) {
+            if (accepted.size() != 1 || !IsProfileFileExtensionAllowed(profile, selected)) {
                 if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
                 return false;
             }
