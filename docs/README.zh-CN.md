@@ -26,7 +26,7 @@
 - 7-Zip / 7-Zip ZS 独立级联菜单入口（每个入口直接枚举操作项，避免 Windows 不支持的多层 IExplorerCommand 子命令）：添加到压缩包对话框、快速创建 7z / ZIP、解压文件对话框、解压到此处、解压到以压缩包命名的文件夹、测试和打开压缩包
 - 根据文件扩展名控制解压和打开操作的可见性
 
-**1.1.1.0 基线已通过 Windows x64 CI 构建、原生回归测试、MSIX 打包和签名验证，并已在 Windows 11 26H2 上完成实际安装测试。1.1.2.0 增加 LockHunter 便携版目录识别；1.1.7.0 保持 LockHunter 为独立的一级菜单命令，并新增不需要 EXE 路径的分组容器及用户自定义分组；1.1.8.0 增加安全的嵌套分组，并在 Explorer 单层菜单中按完整分组路径平铺显示；1.1.9.0 新增关于窗口和完整开源文档。嵌套分组已经过实际测试并确认正常。** 已确认 7-Zip / 7-Zip ZS 的解压操作可以正常工作。此版本通过独立的一级 Explorer 命令入口实现两个级联菜单，避免使用 Windows 资源管理器不支持的多层 IExplorerCommand 子命令。其他较少使用的操作及不同第三方 Shell 扩展组合仍建议按实际环境继续验证。
+**1.1.1.0 基线已通过 Windows x64 CI 构建、原生回归测试、MSIX 打包和签名验证，并已在 Windows 11 26H2 上完成实际安装测试。1.1.2.0 增加 LockHunter 便携版目录识别；1.1.7.0 保持 LockHunter 为独立的一级菜单命令，并新增不需要 EXE 路径的分组容器及用户自定义分组；1.1.8.0 增加安全的嵌套分组，并在 Explorer 单层菜单中按完整分组路径平铺显示；1.1.9.0 新增关于窗口和完整项目文档。嵌套分组已经过实际测试并确认正常。** 已确认 7-Zip / 7-Zip ZS 的解压操作可以正常工作。此版本通过独立的一级 Explorer 命令入口实现两个级联菜单，避免使用 Windows 资源管理器不支持的多层 IExplorerCommand 子命令。其他较少使用的操作及不同第三方 Shell 扩展组合仍建议按实际环境继续验证。
 
 ## 目标功能
 
@@ -58,10 +58,10 @@
 - 配置保存会校验父分组是否存在，并拒绝自我引用、循环引用和超过支持深度的层级。
 - 批量所属分组操作现在也可移动分组容器；遇到会造成循环嵌套的移动时会跳过并提示数量。
 - 保留此前批量分组下拉框的布局和标签修复。
-- 管理器新增“关于”窗口，显示 WinContext 名称、版本号、MIT 开源许可证和 GitHub 仓库地址。
+- 管理器新增“关于”窗口，显示 WinContext 名称、版本号、WNCAL 1.0 非商业署名许可证和 GitHub 仓库地址。
 - 新增“打开 GitHub 仓库”按钮，可直接打开项目主页。
 - 完整整理源码注释、中文和英文项目说明、架构文档、构建指南、贡献指南和更新日志。
-- Windows x64 发布 ZIP 附带中英文 README、CHANGELOG 和 MIT LICENSE，便于离线查看项目说明。
+- Windows x64 发布 ZIP 附带中英文 README、CHANGELOG 和 WNCAL 1.0 许可证，便于离线查看项目说明。
 
 - 左侧菜单列表支持 Ctrl / Shift 多选，并提供全选、取消选择。
 - 可对多个选中项批量移动到指定分组，也可以批量移回独立的 WinContext 菜单。
@@ -89,19 +89,19 @@
 WinContext 1.1.9.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
 - [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.9/WinContext-Windows-x64.zip)
 - [项目源码与问题反馈](https://github.com/Otakukisaragishintaro/WinContext)
-- 项目采用 MIT License，详见仓库中的 `LICENSE` 文件。
+- 项目采用 WNCAL 1.0，详见仓库中的 `LICENSE` 文件。
 - 发布 ZIP 包含管理器、MSIX、公开测试证书、安装/卸载脚本、中英文说明和更新日志。
 - 解压完整 ZIP 到固定目录，保持管理器、MSIX、证书和脚本在同一目录，再运行 `WinContextManager.exe`。
 
 ## 关于 WinContext
 
-管理器主窗口右上角的“关于”按钮会打开关于窗口，显示产品名称、版本号、MIT 开源许可证和本项目 GitHub 地址。点击“打开 GitHub 仓库”即可访问：
+管理器主窗口右上角的“关于”按钮会打开关于窗口，显示产品名称、版本号、WNCAL 1.0 非商业署名许可证和本项目 GitHub 地址。点击“打开 GitHub 仓库”即可访问：
 
 https://github.com/Otakukisaragishintaro/WinContext
 
-## 开源与参与贡献
+## 源码使用与参与贡献
 
-- 许可证：MIT，见 [LICENSE](../LICENSE)。
+- 许可证：WinContext 非商业署名许可证（WNCAL）1.0，见 [LICENSE](../LICENSE)。
 - 项目源码、问题反馈和版本发布：[Otakukisaragishintaro/WinContext](https://github.com/Otakukisaragishintaro/WinContext)。
 - 贡献代码前请阅读 [贡献指南](../CONTRIBUTING.md)、[架构说明](ARCHITECTURE.md) 和 [构建指南](BUILD.md)。
 
