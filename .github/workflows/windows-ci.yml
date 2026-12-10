@@ -92,7 +92,7 @@ jobs:
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
-            "3. Add an application profile or use Quick Add to detect supported applications.",
+            "3. Add an application profile, create a group with New Group, and assign profiles using the Group selector; or use Quick Add to detect supported applications.",
             "4. Click Install / Update Extension. Approve the Windows UAC prompt.",
             "5. To remove the extension, open the manager and click Uninstall Extension.",
             "6. Restart File Explorer if the menu does not appear or remains visible.",
@@ -103,7 +103,8 @@ jobs:
             "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "Windows 11 26H2 installation and the 7-Zip / 7-Zip ZS extraction flow have been manually verified; other configurations may need testing.",
+            "This build adds direct LockHunter first-level integration, executable-free 7-Zip / 7-Zip ZS containers, and up to 16 user-created independent flyout groups.",
+            "Manual Windows 11 validation of LockHunter first-level visibility and user-created group flyouts is still required.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
@@ -119,7 +120,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish Publish WinContext 1.1.4 GitHub Release
+      - name: Publish WinContext 1.1.4 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
