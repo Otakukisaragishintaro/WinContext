@@ -36,6 +36,7 @@ struct JournalRecord {
     std::wstring context;
     std::wstring backup;
     DWORD registryView = kDefaultRegistryView;
+    bool managedByWinContext = false;
     bool restored = false;
 };
 
@@ -79,6 +80,7 @@ std::vector<JournalRecord> LoadJournal() {
         r.backup = ReadIni(section.c_str(), L"Backup", L"", path);
         r.registryView = GetPrivateProfileIntW(section.c_str(), L"View", 64, path.c_str()) == 32
             ? KEY_WOW64_32KEY : KEY_WOW64_64KEY;
+        r.managedByWinContext = GetPrivateProfileIntW(section.c_str(), L"Managed", 0, path.c_str()) != 0;
         r.restored = GetPrivateProfileIntW(section.c_str(), L"Restored", 0, path.c_str()) != 0;
         if (!r.hive.empty() && !r.parent.empty() && !r.original.empty() && !r.disabled.empty())
             records.push_back(std::move(r));
@@ -116,6 +118,7 @@ bool SaveJournal(const std::vector<JournalRecord>& records) {
         put(L"Context", r.context);
         put(L"Backup", r.backup);
         put(L"View", r.registryView == KEY_WOW64_32KEY ? L"32" : L"64");
+        put(L"Managed", r.managedByWinContext ? L"1" : L"0");
         put(L"Restored", r.restored ? L"1" : L"0");
     }
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
@@ -472,6 +475,7 @@ void AppendDisabled(std::vector<MenuEntry>& entries) {
         e.registryType = L"已隔离（备份可恢复）";
         e.backupKey = r.backup;
         e.registryView = r.registryView;
+        e.managedByWinContext = r.managedByWinContext;
         e.disabled = true;
         e.canDisable = false;
         entries.push_back(std::move(e));
@@ -591,7 +595,10 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries, MenuInventorySummary*
         { L"Software\\Classes\\Network\\shellex\\ContextMenuHandlers", L"网络位置 COM 处理器" },
         { L"Software\\Classes\\NetShare\\shellex\\ContextMenuHandlers", L"网络共享 COM 处理器" },
         { L"Software\\Classes\\NetServer\\shellex\\ContextMenuHandlers", L"网络服务器 COM 处理器" },
-        { L"Software\\Classes\\LibraryFolder\\shellex\\ContextMenuHandlers", L"库文件夹 COM 处理器" }
+        { L"Software\\Classes\\LibraryFolder\\shellex\\ContextMenuHandlers", L"库文件夹 COM 处理器" },
+        { L"Software\\Classes\\LibraryFolder\\Background\\shellex\\ContextMenuHandlers", L"库文件夹背景 COM 处理器" },
+        { L"Software\\Classes\\Printers\\shellex\\ContextMenuHandlers", L"打印机 COM 处理器" },
+        { L"Software\\Classes\\DVD\\shellex\\ContextMenuHandlers", L"DVD COM 处理器" }
     };
     const struct Hive { HKEY handle; const wchar_t* name; } hives[] = {
         { HKEY_CURRENT_USER, L"HKCU" }, { HKEY_LOCAL_MACHINE, L"HKLM" }
@@ -724,6 +731,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
 
     const LONG deleteResult = RegDeleteTreeW(parent, entry.keyName.c_str());
     if (deleteResult != ERROR_SUCCESS) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
         RegCloseKey(parent);
         error = deleteResult == ERROR_ACCESS_DENIED
             ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
@@ -741,22 +749,29 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     record.context = entry.context;
     record.backup = backupPath;
     record.registryView = entry.registryView;
+    record.managedByWinContext = entry.managedByWinContext;
     records.push_back(std::move(record));
     if (!SaveJournal(records)) {
         HKEY backup{}, destination{};
+        bool rollbackSucceeded = false;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, backupPath.c_str(), 0,
                 KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS &&
             RegCreateKeyExW(parent, entry.keyName.c_str(), 0, nullptr,
                 REG_OPTION_NON_VOLATILE, KEY_WRITE | view,
                 nullptr, &destination, nullptr) == ERROR_SUCCESS) {
-            RegCopyTreeW(backup, nullptr, destination);
+            rollbackSucceeded = RegCopyTreeW(backup, nullptr, destination) == ERROR_SUCCESS;
             RegCloseKey(destination);
             RegCloseKey(backup);
         } else if (backup) {
             RegCloseKey(backup);
         }
         RegCloseKey(parent);
-        error = L"操作记录写入失败，已尝试从备份恢复原始菜单项。";
+        if (rollbackSucceeded) {
+            RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
+            error = L"操作记录写入失败，原始菜单项已从备份恢复。";
+        } else {
+            error = L"操作记录写入失败，自动恢复未能确认成功；原始备份仍保留在 HKCU\\Software\\WinContext\\RegistryBackups 下。请勿清理该备份。";
+        }
         return false;
     }
     RegCloseKey(parent);
