@@ -150,7 +150,7 @@ public:
         if (profile.enabled && !profile.executable.empty() &&
             SelectionMatchesProfile(selection, profile)) {
             bool actionMatches = true;
-            if (profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-open") {
+            if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-test" || profile.action == L"7z-open") {
                 DWORD selectedCount = 0;
                 actionMatches = SUCCEEDED(selection->GetCount(&selectedCount)) && selectedCount == 1;
                 if (actionMatches) {
