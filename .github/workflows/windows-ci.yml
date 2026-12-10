@@ -103,7 +103,7 @@ jobs:
             "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "This build adds safe nested group containers: group profiles can be assigned to parent groups, descendants and self are excluded as parent choices, and recursive Explorer submenus expose nested groups.",
+            "This build adds safe nested group containers. Explorer keeps a single supported flyout level and displays descendant actions with their group path (Parent / Child / Action), avoiding unsupported nested IExplorerCommand flyouts.",
             "Manual Windows 11 validation of the Explorer menu behavior is recommended.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
@@ -137,13 +137,13 @@ jobs:
             - Allows a group container to select another group as its parent, so groups can be nested.
             - Prevents a group from selecting itself or any of its descendants as its parent.
             - Displays the current parent group while editing group containers.
-            - Renders nested group containers recursively as Explorer submenus, with a maximum supported hierarchy depth of eight.
+            - Displays descendant actions in the top-level group's single Explorer flyout, prefixing each action with its nested group path; avoids unsupported subcommands that themselves contain subcommands. Group hierarchy depth is limited to eight.
             - Validates saved profile hierarchies and rejects missing parents, self-parenting, and cycles.
             - Extends batch group assignment to group containers while skipping moves that would create cycles.
             - Preserves the existing multi-select, batch enable/disable, batch deletion, LockHunter first-level command, and 7-Zip / 7-Zip ZS actions.
             - Increments the MSIX package version to 1.1.8.0 for reliable in-place upgrades.
             - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
-            **Validation:** Windows x64 CI compilation, nested-hierarchy regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 Explorer validation of recursive nested flyouts is still recommended.
+            **Validation:** Windows x64 CI compilation, nested-hierarchy regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 Explorer validation of nested group path display is still recommended.
 
             **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. This MSIX is signed with the project's self-signed test certificate.
