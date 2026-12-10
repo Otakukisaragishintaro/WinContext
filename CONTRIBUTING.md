@@ -52,3 +52,12 @@ Before a release:
 5. Manually test the changed Explorer behavior on Windows 11.
 6. Confirm the About window shows the correct version and opens the canonical GitHub repository.
 7. Confirm the ZIP contains no private signing key or third-party binaries.
+
+
+## Source reuse and license
+
+WinContext is distributed under the **WinContext Non-Commercial Attribution License (WNCAL) 1.0**, not an OSI-approved open-source license.
+
+Permitted non-commercial reuse must retain the license and clearly credit **Otakukisaragishintaro** with a link to https://github.com/Otakukisaragishintaro/WinContext. Forks and modified distributions must identify their changes and must not imply endorsement by the original author.
+
+**Resale, paid redistribution, charging for access or delivery, bundling into paid products, and other commercial use are prohibited without prior written permission.** See the complete [LICENSE](LICENSE). Third-party components remain under their own licenses.
