@@ -21,12 +21,12 @@ enum : int {
     IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
-    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028
 };
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{}, g_parentGroup{};
-HWND g_labelParent{};
-std::vector<std::wstring> g_parentIds;
+HWND g_labelParent{}, g_bulkGroup{};
+std::vector<std::wstring> g_parentIds, g_bulkParentIds;
 HWND g_title{}, g_labelProfiles{}, g_labelName{}, g_labelExe{}, g_labelArgs{}, g_labelScope{}, g_labelExtensions{};
 std::vector<ToolProfile> g_items;
 int g_selected = -1;
@@ -98,13 +98,19 @@ void LayoutMainWindow(HWND hwnd) {
     const int leftWidth = 310;
     const int rightX = 354;
     const int rightWidth = (std::max)(480, width - rightX - margin);
-    const int listHeight = (std::max)(220, height - 190);
+    const int listHeight = (std::max)(180, height - 270);
     auto move = [&](HWND control, int x, int y, int w, int h) {
         if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
     };
     move(g_title, margin, 14, width - margin * 2, 28);
     move(g_labelProfiles, margin, 50, leftWidth, 22);
     move(g_profiles, margin, 76, leftWidth, listHeight);
+    move(GetDlgItem(hwnd, IDC_SELECT_ALL), margin, 86 + listHeight, 88, 30);
+    move(GetDlgItem(hwnd, IDC_CLEAR_SELECTION), margin + 96, 86 + listHeight, 88, 30);
+    move(GetDlgItem(hwnd, IDC_BULK_DELETE), margin + 192, 86 + listHeight, 118, 30);
+    move(GetDlgItem(hwnd, IDC_BULK_TOGGLE), margin, 122 + listHeight, 110, 30);
+    move(g_bulkGroup, margin + 118, 122 + listHeight, 112, 30);
+    move(GetDlgItem(hwnd, IDC_BULK_APPLY), margin + 238, 122 + listHeight, 72, 30);
     move(g_labelName, rightX, 50, rightWidth, 22);
     move(g_name, rightX, 76, rightWidth, 28);
     move(g_labelExe, rightX, 116, rightWidth, 22);
@@ -138,6 +144,12 @@ void LayoutMainWindow(HWND hwnd) {
 void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
 
 void RefreshList() {
+    std::vector<int> selectedIndices;
+    const LRESULT selectedCount = SendMessageW(g_profiles, LB_GETSELCOUNT, 0, 0);
+    if (selectedCount > 0 && selectedCount < 10000) {
+        selectedIndices.resize(static_cast<size_t>(selectedCount));
+        SendMessageW(g_profiles, LB_GETSELITEMS, selectedCount, reinterpret_cast<LPARAM>(selectedIndices.data()));
+    }
     SendMessageW(g_profiles, LB_RESETCONTENT, 0, 0);
     for (const auto& p : g_items) {
         std::wstring label = p.enabled ? L"[启用] " : L"[停用] ";
@@ -149,17 +161,27 @@ void RefreshList() {
     }
     g_parentIds.clear();
     SendMessageW(g_parentGroup, CB_RESETCONTENT, 0, 0);
+    g_bulkParentIds.clear();
+    SendMessageW(g_bulkGroup, CB_RESETCONTENT, 0, 0);
+    SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"选择目标分组…"));
+    g_bulkParentIds.push_back(L"#unchanged#");
     SendMessageW(g_parentGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"不分组（显示在 WinContext 菜单）"));
     g_parentIds.push_back(L"");
     for (const auto& candidate : g_items) {
         if (candidate.action != L"group") continue;
         const LRESULT index = SendMessageW(g_parentGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(candidate.name.c_str()));
         if (index != CB_ERR && index != CB_ERRSPACE) g_parentIds.push_back(candidate.id);
+        const LRESULT bulkIndex = SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(candidate.name.c_str()));
+        if (bulkIndex != CB_ERR && bulkIndex != CB_ERRSPACE) g_bulkParentIds.push_back(candidate.id);
     }
     if (!g_items.empty()) {
         if (g_selected < 0) g_selected = 0;
         if (g_selected >= static_cast<int>(g_items.size())) g_selected = static_cast<int>(g_items.size()) - 1;
-        SendMessageW(g_profiles, LB_SETCURSEL, g_selected, 0);
+        SendMessageW(g_profiles, LB_SETSEL, FALSE, -1);
+        for (int index : selectedIndices)
+            if (index >= 0 && index < static_cast<int>(g_items.size())) SendMessageW(g_profiles, LB_SETSEL, TRUE, index);
+        if (selectedIndices.empty() && g_selected >= 0) SendMessageW(g_profiles, LB_SETSEL, TRUE, g_selected);
+        SendMessageW(g_profiles, LB_SETCARETINDEX, g_selected, FALSE);
     } else g_selected = -1;
 }
 
@@ -278,6 +300,10 @@ bool Persist() {
         return false;
     }
     RefreshList();
+    if (g_selected >= 0 && g_selected < static_cast<int>(g_items.size())) {
+        SendMessageW(g_profiles, LB_SETSEL, TRUE, g_selected);
+        ShowSelected(); // Restore the saved parent selection after rebuilding the combo box.
+    }
     Status(L"配置已保存。若资源管理器菜单未更新，请重新打开文件夹或重启资源管理器。");
     return true;
 }
@@ -322,7 +348,75 @@ void AddGroup() {
     if (Persist()) ShowSelected();
 }
 
+std::vector<int> SelectedProfileIndices() {
+    const LRESULT count = SendMessageW(g_profiles, LB_GETSELCOUNT, 0, 0);
+    if (count <= 0 || count > static_cast<LRESULT>(g_items.size())) return {};
+    std::vector<int> indices(static_cast<size_t>(count));
+    SendMessageW(g_profiles, LB_GETSELITEMS, count, reinterpret_cast<LPARAM>(indices.data()));
+    return indices;
+}
+
+void SelectAllProfiles() { SendMessageW(g_profiles, LB_SETSEL, TRUE, -1); }
+void ClearProfileSelection() { SendMessageW(g_profiles, LB_SETSEL, FALSE, -1); }
+
+void ApplyBulkGroup() {
+    const auto indices = SelectedProfileIndices();
+    const LRESULT choice = SendMessageW(g_bulkGroup, CB_GETCURSEL, 0, 0);
+    if (indices.empty() || choice <= 0 || choice >= static_cast<LRESULT>(g_bulkParentIds.size())) {
+        Status(L"请先多选菜单项，再选择目标分组。");
+        return;
+    }
+    const std::wstring targetId = g_bulkParentIds[static_cast<size_t>(choice)];
+    for (int index : indices) {
+        if (index < 0 || index >= static_cast<int>(g_items.size())) continue;
+        if (g_items[index].action == L"group") continue;
+        g_items[index].parentId = targetId;
+    }
+    g_selected = indices.front();
+    Persist();
+    ClearProfileSelection();
+    for (int index : indices) SendMessageW(g_profiles, LB_SETSEL, TRUE, index);
+    Status(L"已将选中的菜单项批量移动到目标分组。");
+}
+
+void DeleteSelectedProfiles() {
+    const auto indices = SelectedProfileIndices();
+    if (indices.empty()) return;
+    if (MessageBoxW(g_window, (L"确定删除选中的 " + std::to_wstring(indices.size()) + L" 个配置项吗？\n\n删除分组时，其子菜单项会保留并移回独立菜单。不会卸载或删除目标软件。\n\n分组容器本身不能被移动到其他分组。" ).c_str(), L"批量删除菜单配置", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    std::vector<bool> remove(g_items.size(), false);
+    for (int index : indices) if (index >= 0 && index < static_cast<int>(remove.size())) remove[static_cast<size_t>(index)] = true;
+    std::vector<std::wstring> removedGroups;
+    for (size_t i=0;i<g_items.size();++i) if (remove[i] && g_items[i].action == L"group") removedGroups.push_back(g_items[i].id);
+    for (auto& item : g_items)
+        if (std::find(removedGroups.begin(), removedGroups.end(), item.parentId) != removedGroups.end()) item.parentId.clear();
+    std::vector<ToolProfile> kept;
+    kept.reserve(g_items.size());
+    for (size_t i=0;i<g_items.size();++i) if (!remove[i]) kept.push_back(std::move(g_items[i]));
+    g_items = std::move(kept);
+    g_selected = g_items.empty() ? -1 : 0;
+    Persist();
+    if (g_selected >= 0) ShowSelected();
+}
+
+void ToggleSelectedProfiles() {
+    const auto indices = SelectedProfileIndices();
+    if (indices.empty()) return;
+    bool shouldEnable = false;
+    for (int index : indices) if (index >= 0 && index < static_cast<int>(g_items.size()) && !g_items[index].enabled) shouldEnable = true;
+    for (int index : indices) if (index >= 0 && index < static_cast<int>(g_items.size())) g_items[index].enabled = shouldEnable;
+    g_selected = indices.front();
+    Persist();
+    ClearProfileSelection();
+    for (int index : indices) if (index < static_cast<int>(g_items.size())) SendMessageW(g_profiles, LB_SETSEL, TRUE, index);
+    Status(shouldEnable ? L"已批量启用所选菜单项。" : L"已批量停用所选菜单项。");
+}
+
 void SaveSelected() {
+    const auto selected = SelectedProfileIndices();
+    if (selected.size() > 1) {
+        Status(L"当前为多选状态。请使用左侧批量分组、批量启停或批量删除；单项编辑请只选择一个菜单项。");
+        return;
+    }
     if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) { AddProfile(); return; }
     ToolProfile updated = g_items[g_selected];
     if (!ReadFields(updated)) return;
@@ -832,7 +926,13 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_window = hwnd;
         g_title = Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
         g_labelProfiles = Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 310, 22, 0);
-        g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
+        g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_EXTENDEDSEL | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
+        Control(0, L"BUTTON", L"全选", BS_PUSHBUTTON | WS_TABSTOP, 20, 670, 88, 30, IDC_SELECT_ALL);
+        Control(0, L"BUTTON", L"取消选择", BS_PUSHBUTTON | WS_TABSTOP, 116, 670, 88, 30, IDC_CLEAR_SELECTION);
+        Control(0, L"BUTTON", L"批量删除", BS_PUSHBUTTON | WS_TABSTOP, 212, 670, 118, 30, IDC_BULK_DELETE);
+        Control(0, L"BUTTON", L"批量启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 20, 706, 110, 30, IDC_BULK_TOGGLE);
+        g_bulkGroup = Control(0, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 138, 702, 112, 180, IDC_BULK_GROUP);
+        Control(0, L"BUTTON", L"应用分组", BS_PUSHBUTTON | WS_TABSTOP, 258, 706, 72, 30, IDC_BULK_APPLY);
         g_labelName = Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 354, 50, 700, 22, 0);
         g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 76, 700, 28, IDC_NAME);
         g_labelExe = Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 354, 116, 700, 22, 0);
@@ -885,12 +985,27 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_PROFILES:
-            if (HIWORD(wp) == LBN_SELCHANGE) { g_selected = static_cast<int>(SendMessageW(g_profiles, LB_GETCURSEL, 0, 0)); ShowSelected(); }
+            if (HIWORD(wp) == LBN_SELCHANGE) {
+                const auto selected = SelectedProfileIndices();
+                if (selected.size() == 1) { g_selected = selected.front(); ShowSelected(); }
+                else if (selected.size() > 1) {
+                    g_selected = selected.front();
+                    EnableWindow(g_name, FALSE); EnableWindow(g_exe, FALSE); EnableWindow(g_args, FALSE);
+                    EnableWindow(g_extensions, FALSE); EnableWindow(g_parentGroup, FALSE);
+                    Status(L"已选择 " + std::to_wstring(selected.size()) + L" 个菜单项。可批量更改所属分组、启用 / 停用或删除；单项编辑请只保留一个选择。");
+                } else { EnableWindow(g_name, TRUE); EnableWindow(g_exe, TRUE); EnableWindow(g_args, TRUE); EnableWindow(g_extensions, TRUE); EnableWindow(g_parentGroup, TRUE); }
+            }
             return 0;
         case IDC_BROWSE: BrowseExecutable(); return 0;
         case IDC_BROWSE_FOLDER: BrowseLockHunterFolder(); return 0;
         case IDC_ADD: AddProfile(); return 0;
         case IDC_ADD_GROUP: AddGroup(); return 0;
+        case IDC_SELECT_ALL: SelectAllProfiles(); return 0;
+        case IDC_CLEAR_SELECTION: ClearProfileSelection(); EnableWindow(g_name, TRUE); EnableWindow(g_exe, TRUE); EnableWindow(g_args, TRUE); EnableWindow(g_extensions, TRUE); EnableWindow(g_parentGroup, TRUE); return 0;
+        case IDC_BULK_DELETE: DeleteSelectedProfiles(); return 0;
+        case IDC_BULK_GROUP: return 0;
+        case IDC_BULK_APPLY: ApplyBulkGroup(); return 0;
+        case IDC_BULK_TOGGLE: ToggleSelectedProfiles(); return 0;
         case IDC_SAVE: SaveSelected(); return 0;
         case IDC_DELETE: DeleteSelected(); return 0;
         case IDC_TOGGLE: ToggleSelected(); return 0;
