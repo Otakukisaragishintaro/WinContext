@@ -7,7 +7,7 @@
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
 
-The project is evolving from a LockHunter-specific proof of concept into a configurable platform for tools that lack a native Windows 11 first-layer context-menu entry. Examples include classic 7-Zip builds, 7-Zip ZS, LockHunter Portable, image utilities, developer tools, and user-defined executables.
+The project began as a LockHunter-specific proof of concept and has evolved into a configurable platform for tools that lack a native Windows 11 first-layer context-menu entry. Examples include classic 7-Zip builds, 7-Zip ZS, LockHunter Portable, image utilities, developer tools, and user-defined executables.
 
 ## Project status
 
@@ -52,6 +52,15 @@ A single project-owned package signing certificate can sign successive builds of
 - Windows 11 22H2 (build 22621) or later is the current target.
 - 64-bit Windows.
 - A compatible executable for each menu profile; third-party applications are not bundled.
+
+## Documentation
+
+- [中文项目说明](docs/README.zh-CN.md)
+- [Architecture and implementation](docs/ARCHITECTURE.md)
+- [Build and validation](docs/BUILD.md)
+- [Contribution guide](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [MIT License](LICENSE)
 
 ## Current release
 
