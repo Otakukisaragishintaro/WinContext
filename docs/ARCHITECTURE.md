@@ -8,7 +8,7 @@ Examples include 7-Zip, 7-Zip ZS, LockHunter Portable, and arbitrary user-select
 
 ## Profile model
 
-The first implementation stores profiles in a per-user UTF-16 INI file:
+The current implementation stores profiles in a per-user UTF-16 INI file:
 
     %LOCALAPPDATA%\WinContext\profiles.ini
 
@@ -29,7 +29,7 @@ This is the current on-disk implementation. The earlier JSON schema was a design
  
 ## Argument-template safety
 
-The first implementation should support a small documented token set:
+The current implementation supports this documented token set:
 
 - {selected}: one selected item's absolute path.
 - {selected_list}: all selected paths, each independently Windows-quoted.
@@ -55,7 +55,7 @@ The 7-Zip and 7-Zip ZS Quick Add presets create executable-free profile groups w
 
 ## GUI manager
 
-The target GUI should provide:
+The native Win32 manager currently provides:
 
 1. Profile list with enabled/disabled state.
 2. Add/edit/remove profile.
