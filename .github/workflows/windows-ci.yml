@@ -132,7 +132,7 @@ jobs:
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.7.0 improves profile management with multi-select and batch operations, and fixes the group selector briefly resetting after save.
+            WinContext 1.1.7.0 fixes the batch group selector layout, makes the control's purpose explicit, and keeps its dropdown inside the manager window.
 
             - Keeps LockHunter as a direct first-level Explorer command.
             - Removes target executable paths from 7-Zip / 7-Zip ZS group containers; action profiles own their executables.
@@ -146,6 +146,6 @@ jobs:
             - Increments the MSIX package version to 1.1.7.0 for reliable in-place upgrades.
             - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
-            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 validation is recommended.
+            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 validation of the updated manager layout is recommended.
 
             **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. This MSIX is signed with the project's self-signed test certificate.
