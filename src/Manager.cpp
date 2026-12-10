@@ -382,18 +382,18 @@ void QuickAdd() {
     std::wstring warnings;
 
     std::vector<std::wstring> sevenZipPaths = {
-        EnvPath(L"ProgramFiles", L"\\7-Zip\\7zFM.exe"),
-        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip\\7zFM.exe")
+        EnvPath(L"ProgramFiles", L"\\7-Zip\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip\\7zG.exe")
     };
     const auto registeredSevenZip = FindUninstallLocations(false);
     sevenZipPaths.insert(sevenZipPaths.end(), registeredSevenZip.begin(), registeredSevenZip.end());
     AddSevenZipPreset(L"preset-7zip-", L"7-Zip", sevenZipPaths, common, added, warnings);
 
     std::vector<std::wstring> zsPaths = {
-        EnvPath(L"ProgramFiles", L"\\7-Zip-ZS\\7zFM.exe"),
-        EnvPath(L"ProgramFiles", L"\\7-Zip ZS\\7zFM.exe"),
-        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip-ZS\\7zFM.exe"),
-        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip ZS\\7zFM.exe")
+        EnvPath(L"ProgramFiles", L"\\7-Zip-ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles", L"\\7-Zip ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip-ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip ZS\\7zG.exe")
     };
     const auto registeredZs = FindUninstallLocations(true);
     zsPaths.insert(zsPaths.end(), registeredZs.begin(), registeredZs.end());
