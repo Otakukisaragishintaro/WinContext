@@ -44,7 +44,7 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 ## Explorer integration
 
 - Keep a single packaged IExplorerCommand COM provider.
-- Use IExplorerCommand::EnumSubCommands to expose configured profiles under a WinContext submenu, or use another documented Windows 11 registration design if tests show a better native presentation.
+- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands, so built-in 7-Zip and 7-Zip ZS menus are registered as independent COM command classes/verbs; each enumerates its leaf actions directly. The general WinContext command exposes only direct, non-group profiles.
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
