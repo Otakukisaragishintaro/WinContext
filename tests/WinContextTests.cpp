@@ -101,20 +101,39 @@ int wmain() {
     sevenZipOpen.action = L"7z-open";
     sevenZipOpen.executable = L"C:\\Program Files\\7-Zip-ZS\\7zFM.exe";
     sevenZipOpen.itemTypes = ProfileFiles;
-    std::vector<ToolProfile> groupProfiles{ groupProfile, childProfile, sevenZipOpen };
-    ok &= Check(SaveProfiles(groupProfiles), L"save executable-free group and child profiles");
+    ToolProfile nestedGroup;
+    nestedGroup.id = L"test-nested-group";
+    nestedGroup.parentId = groupProfile.id;
+    nestedGroup.action = L"group";
+    nestedGroup.name = L"Nested Group";
+    ToolProfile nestedLeaf = childProfile;
+    nestedLeaf.id = L"test-nested-leaf";
+    nestedLeaf.parentId = nestedGroup.id;
+    nestedLeaf.name = L"Nested Leaf";
+    std::vector<ToolProfile> groupProfiles{
+        groupProfile, nestedGroup, childProfile, sevenZipOpen, nestedLeaf
+    };
+    ok &= Check(SaveProfiles(groupProfiles), L"save nested group hierarchy");
     std::vector<ToolProfile> loadedProfiles;
-    ok &= Check(LoadProfiles(loadedProfiles) && loadedProfiles.size() == 3,
-        L"load executable-free group and child profiles");
-    if (loadedProfiles.size() == 3) {
+    ok &= Check(LoadProfiles(loadedProfiles) && loadedProfiles.size() == 5,
+        L"load nested group hierarchy");
+    if (loadedProfiles.size() == 5) {
         ok &= Check(loadedProfiles[0].action == L"group" && loadedProfiles[0].executable.empty(),
-            L"group container remains executable-free after loading");
-        ok &= Check(loadedProfiles[1].parentId == groupProfiles[0].id &&
-            loadedProfiles[1].executable == childProfile.executable,
-            L"ordinary group child keeps its own executable and parent link");
-        ok &= Check(loadedProfiles[2].executable == sevenZipOpen.executable,
-            L"7-Zip child keeps its full executable path when parent group has no executable");
+            L"root group container remains executable-free");
+        ok &= Check(loadedProfiles[1].action == L"group" &&
+            loadedProfiles[1].parentId == groupProfile.id,
+            L"nested group keeps its parent relationship");
+        ok &= Check(loadedProfiles[4].parentId == nestedGroup.id,
+            L"leaf profile can be nested below a nested group");
+        ok &= Check(loadedProfiles[3].executable == sevenZipOpen.executable,
+            L"7-Zip child keeps its full executable path");
     }
+    auto cyclicProfiles = groupProfiles;
+    cyclicProfiles[0].parentId = nestedGroup.id;
+    ok &= Check(!SaveProfiles(cyclicProfiles), L"reject cyclic group hierarchy");
+    cyclicProfiles = groupProfiles;
+    cyclicProfiles[0].parentId = groupProfile.id;
+    ok &= Check(!SaveProfiles(cyclicProfiles), L"reject group assigned to itself");
     const std::wstring profilePath = GetProfileStorePath();
     DeleteFileW(profilePath.c_str());
     const std::wstring profileDirectory = std::wstring(tempDirectory) + L"\\WinContext";
