@@ -136,6 +136,22 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
     return true;
 }
 
+static void AppendGroupLeafCommands(const std::vector<ToolProfile>& profiles,
+    const std::wstring& groupId, const std::wstring& prefix,
+    std::vector<ToolProfile>& visible, unsigned depth = 0) {
+    if (depth > 8) return;
+    for (const auto& child : profiles) {
+        if (!child.enabled || child.parentId != groupId || child.name.empty()) continue;
+        if (child.action == L"group") {
+            AppendGroupLeafCommands(profiles, child.id, prefix + child.name + L" / ", visible, depth + 1);
+        } else if (!child.executable.empty() && !IsLockHunterProfile(child)) {
+            ToolProfile flattened = child;
+            flattened.name = prefix + child.name;
+            visible.push_back(std::move(flattened));
+        }
+    }
+}
+
 static bool GroupHasVisibleChild(IShellItemArray* selection,
     const std::vector<ToolProfile>& profiles, const std::wstring& groupId, unsigned depth = 0) {
     if (depth > 8) return false; // Guard against malformed/cyclic profile hierarchies.
@@ -360,15 +376,13 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = ((root && scope != CommandScope::LockHunterDirect) ||
-            (!root && profile.action == L"group")) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (root && scope != CommandScope::LockHunterDirect) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if ((!root && profile.action != L"group") ||
-            (root && scope == CommandScope::LockHunterDirect)) return E_NOTIMPL;
+        if (!root || scope == CommandScope::LockHunterDirect) return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
         std::vector<ToolProfile> visible;
@@ -394,13 +408,8 @@ public:
                     [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
                 if (found != profiles.end()) group = &*found;
             }
-            if (group) {
-                for (const auto& p : profiles) {
-                    if (p.enabled && p.parentId == group->id && !p.name.empty() &&
-                        (p.action == L"group" || (!IsLockHunterProfile(p) && !p.executable.empty())))
-                        visible.push_back(p);
-                }
-            }
+            if (group && group->parentId.empty())
+                AppendGroupLeafCommands(profiles, group->id, L"", visible);
         }
         auto* enumerator = new (std::nothrow) ProfileEnumerator(std::move(visible));
         if (!enumerator) return E_OUTOFMEMORY;
