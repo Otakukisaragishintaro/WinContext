@@ -30,6 +30,7 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles);
 bool SaveProfiles(const std::vector<ToolProfile>& profiles);
 bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& selectedPaths, DWORD* errorCode = nullptr);
 std::wstring QuoteWindowsArgument(const std::wstring& value);
+std::wstring GetSevenZipActionExecutable(const std::wstring& installationExecutable, const std::wstring& action);
 bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path);
 bool IsArchivePath(const std::wstring& path);
 bool IsProfileFileExtensionAllowed(const ToolProfile& profile, const std::wstring& path);
