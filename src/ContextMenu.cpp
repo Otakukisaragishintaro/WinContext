@@ -137,7 +137,7 @@ public:
             std::vector<ToolProfile> profiles;
             if (LoadProfiles(profiles)) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || p.executable.empty()) continue;
+                    if (!p.enabled || p.parentId.size() != 0 || p.executable.empty()) continue;
                     if (SelectionMatchesProfile(selection, p)) {
                         *state = ECS_ENABLED;
                         break;
@@ -148,12 +148,26 @@ public:
         }
 
         if (profile.enabled && !profile.executable.empty() &&
-            SelectionMatchesProfile(selection, profile))
-            *state = ECS_ENABLED;
+            SelectionMatchesProfile(selection, profile)) {
+            bool actionMatches = true;
+            if (profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-open") {
+                DWORD selectedCount = 0;
+                actionMatches = SUCCEEDED(selection->GetCount(&selectedCount)) && selectedCount == 1;
+                if (actionMatches) {
+                    IShellItem* item = nullptr;
+                    PWSTR path = nullptr;
+                    actionMatches = SUCCEEDED(selection->GetItemAt(0, &item)) && item &&
+                        SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path && IsArchivePath(path);
+                    if (path) CoTaskMemFree(path);
+                    if (item) item->Release();
+                }
+            }
+            if (actionMatches) *state = ECS_ENABLED;
+        }
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray* selection, IBindCtx*) override {
-        if (root || !selection) return E_INVALIDARG;
+        if (root || profile.action == L"group" || !selection) return E_INVALIDARG;
         DWORD count = 0;
         HRESULT hr = selection->GetCount(&count);
         if (FAILED(hr) || count == 0) return E_INVALIDARG;
@@ -181,18 +195,19 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = root ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (root || profile.action == L"group") ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if (!root) return E_NOTIMPL;
+        if (!root && profile.action != L"group") return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
+        const std::wstring parent = root ? std::wstring{} : profile.id;
         std::vector<ToolProfile> visible;
         for (const auto& p : profiles) {
-            if (p.enabled && !p.name.empty() && !p.executable.empty())
+            if (p.enabled && p.parentId == parent && !p.name.empty() && !p.executable.empty())
                 visible.push_back(p);
         }
         auto* enumerator = new (std::nothrow) ProfileEnumerator(std::move(visible));
