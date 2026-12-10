@@ -21,7 +21,7 @@ enum : int {
     IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
-    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020
 };
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{};
@@ -106,8 +106,9 @@ void LayoutMainWindow(HWND hwnd) {
     move(g_labelName, rightX, 50, rightWidth, 22);
     move(g_name, rightX, 76, rightWidth, 28);
     move(g_labelExe, rightX, 116, rightWidth, 22);
-    move(g_exe, rightX, 142, rightWidth - 94, 28);
-    move(GetDlgItem(hwnd, IDC_BROWSE), rightX + rightWidth - 84, 142, 84, 28);
+    move(g_exe, rightX, 142, rightWidth - 184, 28);
+    move(GetDlgItem(hwnd, IDC_BROWSE), rightX + rightWidth - 174, 142, 82, 28);
+    move(GetDlgItem(hwnd, IDC_BROWSE_FOLDER), rightX + rightWidth - 84, 142, 84, 28);
     move(g_labelArgs, rightX, 184, rightWidth, 34);
     move(g_args, rightX, 220, rightWidth, 54);
     move(g_labelScope, rightX, 286, rightWidth, 22);
@@ -317,6 +318,43 @@ void BrowseExecutable() {
     }
     dialog->Release();
 }
+void BrowseLockHunterFolder() {
+    IFileOpenDialog* dialog = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
+    dialog->SetTitle(L"选择 LockHunter 便携版所在文件夹");
+    dialog->SetOptions(FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    if (SUCCEEDED(dialog->Show(g_window))) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dialog->GetResult(&item))) {
+            PWSTR folder = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &folder))) {
+                const std::wstring directory(folder);
+                const wchar_t* candidates[] = {
+                    L"LockHunter64.exe", L"LockHunter.exe", L"LockHunterPortable.exe"
+                };
+                std::wstring executable;
+                for (const auto* candidate : candidates) {
+                    std::wstring path = directory;
+                    if (!path.empty() && path.back() != L'\\' && path.back() != L'/') path += L'\\';
+                    path += candidate;
+                    if (PathFileExistsW(path.c_str())) { executable = std::move(path); break; }
+                }
+                if (!executable.empty()) {
+                    SetWindowTextW(g_exe, executable.c_str());
+                    ApplyDetectedProgramDefaults(executable);
+                } else {
+                    MessageBoxW(g_window,
+                        L"所选文件夹中没有找到 LockHunter64.exe、LockHunter.exe 或 LockHunterPortable.exe。请确认选择的是包含主程序 EXE 的目录。",
+                        L"未找到 LockHunter", MB_ICONINFORMATION);
+                }
+                CoTaskMemFree(folder);
+            }
+            item->Release();
+        }
+    }
+    dialog->Release();
+}
+
 
 std::wstring EnvPath(const wchar_t* variable, const wchar_t* suffix) {
     wchar_t root[32768]{};
@@ -713,7 +751,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 76, 700, 28, IDC_NAME);
         g_labelExe = Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 354, 116, 700, 22, 0);
         g_exe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 142, 606, 28, IDC_EXE);
-        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 970, 142, 84, 28, IDC_BROWSE);
+        Control(0, L"BUTTON", L"选 EXE…", BS_PUSHBUTTON | WS_TABSTOP, 880, 142, 82, 28, IDC_BROWSE);
+        Control(0, L"BUTTON", L"选目录…", BS_PUSHBUTTON | WS_TABSTOP, 970, 142, 84, 28, IDC_BROWSE_FOLDER);
         g_labelArgs = Control(0, L"STATIC", L"启动参数模板 / 内置操作说明（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT | SS_NOPREFIX, 354, 184, 700, 34, 0);
         g_args = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 354, 220, 700, 54, IDC_ARGS);
         g_labelScope = Control(0, L"STATIC", L"生效范围", SS_LEFT, 354, 286, 700, 22, 0);
@@ -760,6 +799,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (HIWORD(wp) == LBN_SELCHANGE) { g_selected = static_cast<int>(SendMessageW(g_profiles, LB_GETCURSEL, 0, 0)); ShowSelected(); }
             return 0;
         case IDC_BROWSE: BrowseExecutable(); return 0;
+        case IDC_BROWSE_FOLDER: BrowseLockHunterFolder(); return 0;
         case IDC_ADD: AddProfile(); return 0;
         case IDC_SAVE: SaveSelected(); return 0;
         case IDC_DELETE: DeleteSelected(); return 0;
