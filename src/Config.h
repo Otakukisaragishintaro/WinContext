@@ -1,4 +1,6 @@
 #pragma once
+// Shared profile model and configuration/launch contracts used by the manager,
+// Explorer COM provider, and native regression tests.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <string>
@@ -12,7 +14,8 @@ enum ProfileItemType : DWORD {
 
 struct ToolProfile {
     std::wstring id;
-    std::wstring parentId; // Non-empty profiles are children of a cascading menu.
+    // ParentId references a group profile. Groups may contain groups (maximum
+    // logical depth: eight); SaveProfiles rejects missing parents and cycles.
     std::wstring action;   // empty=ordinary executable, group=container, 7z-*=built-in archive operation.
     std::wstring name;
     std::wstring executable;
