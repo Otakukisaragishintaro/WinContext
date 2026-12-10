@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Generic manager implementation in progress.** The feature branch now supports nested Explorer command groups and dedicated 7-Zip / 7-Zip ZS archive actions (Add to Archive dialog, quick 7z/ZIP creation, Extract Files dialog, extract here, extract to an archive-named folder, test, and open archives). It also contains the native profile editor, LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. Windows CI is rebuilding this change; real Windows 11 Explorer runtime testing is still required, so this is not yet a stable release.
+**Generic manager implementation in progress.** The feature branch now registers independent one-level Explorer command flyouts for 7-Zip and 7-Zip ZS (avoiding unsupported nested IExplorerCommand subcommands), alongside the general WinContext command entry and dedicated archive actions (Add to Archive dialog, quick 7z/ZIP creation, Extract Files dialog, extract here, extract to an archive-named folder, test, and open archives). It also contains the native profile editor, LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. Windows CI is rebuilding this change; real Windows 11 Explorer runtime testing is still required, so this is not yet a stable release.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
