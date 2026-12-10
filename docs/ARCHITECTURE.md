@@ -15,6 +15,8 @@ The first implementation stores profiles in a per-user UTF-16 INI file:
 The file contains a [Profiles] Count value and numbered [ProfileN] sections. Each profile stores:
 
 - Id: stable profile identifier.
+- ParentId: optional parent profile ID for a cascading submenu. Empty means a top-level profile.
+- Action: optional built-in action identifier; group creates a submenu container and 7z-* values dispatch reviewed archive operations.
 - Name: context-menu title shown to the user.
 - Enabled: whether the profile is active.
 - Executable: absolute path to the target executable.
@@ -46,6 +48,10 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
+
+## Cascading 7-Zip presets
+
+The 7-Zip and 7-Zip ZS Quick Add presets create a parent menu and child commands rather than a generic file-manager launch. The child commands are archive creation in 7z/ZIP formats, extraction to the archive's parent folder, extraction to a folder named after the archive, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; runtime behavior and 7-Zip ZS switch compatibility still require Windows testing.
 
 ## GUI manager
 
