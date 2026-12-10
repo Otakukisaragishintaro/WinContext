@@ -2,7 +2,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.1.4.0-blue)](#current-release)
+[![Version](https://img.shields.io/badge/version-1.1.5.0-blue)](#current-release)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Version 1.1.4.0 adds executable-free group containers, up to 16 user-created independent flyout groups, and a direct top-level LockHunter command. It builds on the 1.1.2.0 portable-folder detection; Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging have passed. Manual Windows 11 validation of the new direct-menu and group behavior remains pending.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**Version 1.1.5.0 adds executable-free group containers, up to 16 user-created independent flyout groups, and a direct top-level LockHunter command. It builds on the 1.1.2.0 portable-folder detection; Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging have passed. Manual Windows 11 validation of the new direct-menu and group behavior remains pending.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -55,13 +55,13 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.1.4.0 — Windows x64 (candidate)**
+**WinContext 1.1.5.0 — Windows x64 (candidate)**
 
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
-- The 1.1.4.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 independent groups. Each group is registered as its own one-level Explorer flyout; profiles can be assigned to a group from the manager. Standalone custom commands remain under WinContext.
-- The package version is incremented so Windows can update an installed 1.1.0.0 package rather than rejecting changed contents under the same package identity and version.
+- The 1.1.5.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 independent groups. Each group is registered as its own one-level Explorer flyout; profiles can be assigned to a group from the manager. Standalone custom commands remain under WinContext.
+- Version 1.1.5.0 fixes a configuration reload regression: child action EXE paths are now derived from their own saved full paths when the group container correctly has no EXE path. A regression test covers the 7zFM.exe case.
 - Download the complete installer ZIP from the Releases page. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
 - This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
 
