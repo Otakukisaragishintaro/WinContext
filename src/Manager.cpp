@@ -277,6 +277,11 @@ bool IsKnownLockHunterExecutable(const std::wstring& path) {
 
 void ApplyDetectedProgramDefaults(const std::wstring& executable) {
     if (!IsKnownLockHunterExecutable(executable)) return;
+    if (g_selected >= 0 && g_selected < static_cast<int>(g_items.size()) &&
+        IsBuiltinProfile(g_items[g_selected])) {
+        Status(L"已识别 LockHunter。请先点击“添加”创建自定义菜单项，再浏览选择 LockHunter EXE，以自动填写配置。");
+        return;
+    }
 
     // Portable copies are not registered in the uninstall registry. Selecting
     // the actual LockHunter executable is enough to configure a usable profile.
