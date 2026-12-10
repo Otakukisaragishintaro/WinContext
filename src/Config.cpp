@@ -3,6 +3,7 @@
 #include <shellapi.h>
 #include <shlwapi.h>
 #include <algorithm>
+#include <cwctype>
 #include <vector>
 #include "Config.h"
 
