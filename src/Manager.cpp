@@ -144,6 +144,45 @@ void LayoutMainWindow(HWND hwnd) {
 
 void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
 
+int GroupDepth(const ToolProfile& profile) {
+    std::wstring current = profile.parentId;
+    std::vector<std::wstring> visited;
+    int depth = 0;
+    while (!current.empty() && depth < 8) {
+        if (std::find(visited.begin(), visited.end(), current) != visited.end()) break;
+        visited.push_back(current);
+        const auto parent = std::find_if(g_items.begin(), g_items.end(), [&](const ToolProfile& item) {
+            return item.id == current && item.action == L"group";
+        });
+        if (parent == g_items.end()) break;
+        current = parent->parentId;
+        ++depth;
+    }
+    return depth;
+}
+
+std::wstring GroupDisplayPath(const ToolProfile& group) {
+    std::vector<std::wstring> parts;
+    const ToolProfile* current = &group;
+    std::vector<std::wstring> visited;
+    for (size_t depth = 0; current && depth < 8; ++depth) {
+        if (std::find(visited.begin(), visited.end(), current->id) != visited.end()) break;
+        visited.push_back(current->id);
+        parts.push_back(current->name);
+        if (current->parentId.empty()) break;
+        const auto parent = std::find_if(g_items.begin(), g_items.end(), [&](const ToolProfile& item) {
+            return item.id == current->parentId && item.action == L"group";
+        });
+        current = parent == g_items.end() ? nullptr : &*parent;
+    }
+    std::wstring result;
+    for (auto it = parts.rbegin(); it != parts.rend(); ++it) {
+        if (!result.empty()) result += L" / ";
+        result += *it;
+    }
+    return result;
+}
+
 void RefreshList() {
     std::vector<int> selectedIndices;
     const LRESULT selectedCount = SendMessageW(g_profiles, LB_GETSELCOUNT, 0, 0);
@@ -154,7 +193,8 @@ void RefreshList() {
     SendMessageW(g_profiles, LB_RESETCONTENT, 0, 0);
     for (const auto& p : g_items) {
         std::wstring label = p.enabled ? L"[启用] " : L"[停用] ";
-        if (!p.parentId.empty()) label += L"  ↳ ";
+        if (!p.parentId.empty())
+            label += std::wstring(static_cast<size_t>(GroupDepth(p) * 2), L' ') + L"↳ ";
         label += p.name;
         if (p.action != L"group" && !p.executable.empty() &&
             GetFileAttributesW(p.executable.c_str()) == INVALID_FILE_ATTRIBUTES) label += L"（程序不存在）";
@@ -172,7 +212,7 @@ void RefreshList() {
     g_parentIds.push_back(L"");
     for (const auto& candidate : g_items) {
         if (candidate.action != L"group") continue;
-        const LRESULT bulkIndex = SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(candidate.name.c_str()));
+        const LRESULT bulkIndex = SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(GroupDisplayPath(candidate).c_str()));
         if (bulkIndex != CB_ERR && bulkIndex != CB_ERRSPACE) g_bulkParentIds.push_back(candidate.id);
     }
     if (!g_items.empty()) {
@@ -215,7 +255,7 @@ void PopulateParentChoices(const ToolProfile& current) {
         if (current.action == L"group" &&
             (candidate.id == current.id || IsGroupWithin(candidate.id, current.id))) continue;
         const LRESULT index = SendMessageW(g_parentGroup, CB_ADDSTRING, 0,
-            reinterpret_cast<LPARAM>(candidate.name.c_str()));
+            reinterpret_cast<LPARAM>(GroupDisplayPath(candidate).c_str()));
         if (index != CB_ERR && index != CB_ERRSPACE) g_parentIds.push_back(candidate.id);
     }
 }
