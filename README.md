@@ -2,7 +2,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.1.8.0-blue)](#current-release)
+[![Version](https://img.shields.io/badge/version-1.1.9.0-blue)](#current-release)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Version 1.1.8.0 adds nested group containers. Group containers can select a parent group, nested groups are shown inside their top-level group's single Explorer flyout with path-prefixed entries (Parent / Child / Action). Self/descendant assignments are rejected to prevent cycles; Windows' unsupported multi-level IExplorerCommand flyouts are not used. Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging have passed; manual Windows 11 validation of recursive nested flyouts remains recommended.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**Version 1.1.9.0 adds a native About window with the project version, MIT license, and a button linking to this GitHub repository. It also completes the open-source documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -55,20 +55,22 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.1.8.0 — Windows x64（正式发布）**
+**WinContext 1.1.9.0 — Windows x64（最新正式版）**
 
-- [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.8/WinContext-Windows-x64.zip)
+- [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.9/WinContext-Windows-x64.zip)
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
+- [Source code and issue tracker](https://github.com/Otakukisaragishintaro/WinContext)
+- The manager's **关于** window shows version `1.1.9.0`, the MIT license, the GitHub repository URL, and an **打开 GitHub 仓库** button.
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
 - The 1.1.7.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 user-created groups.
 - The 1.1.8.0 update allows group containers to be nested. The manager displays each group's current parent, excludes itself and its descendants from valid parent choices, and supports up to eight logical group levels, displayed as path-prefixed leaf entries inside the top-level group's single Explorer flyout. Batch group assignment also supports group containers and skips cycle-forming moves.
 - Version 1.1.5.0 fixed a configuration reload regression that reduced child action EXE paths to bare filenames; a regression test covers the 7zFM.exe case.
 - Version 1.1.7.0 fixes the batch group selector layout and visibility. Version 1.1.6.0 adds multi-select profile management (Ctrl / Shift, select all, clear selection), batch group assignment, batch enable/disable and batch deletion. Saving a profile restores its group selector immediately.
-- Download the complete installer ZIP from the Releases page. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
+- Download the complete installer ZIP from the Releases page. It includes the manager, MSIX, public test certificate, support scripts, MIT license, English and Chinese README files, and changelog. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
 - This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
 
-The historical v0.1.4 release is a LockHunter-only prototype and is not the current installer.
+The historical v0.1.4 release is a LockHunter-only prototype and is not the current installer. The current project is open source under the MIT License; see `LICENSE` and `CONTRIBUTING.md`.
 
 ## Development roadmap
 
