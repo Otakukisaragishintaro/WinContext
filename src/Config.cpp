@@ -29,6 +29,33 @@ bool ReadBool(const wchar_t* section, const wchar_t* key, bool fallback, const s
     return GetPrivateProfileIntW(section, key, fallback ? 1 : 0, path.c_str()) != 0;
 }
 
+bool HasValidParentHierarchy(const std::vector<ToolProfile>& profiles) {
+    for (const auto& profile : profiles) {
+        if (profile.parentId.empty()) continue;
+        auto parent = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
+            return candidate.id == profile.parentId && candidate.action == L"group";
+        });
+        if (parent == profiles.end() || parent->id == profile.id) return false;
+        if (profile.action != L"group") continue;
+
+        std::vector<std::wstring> visited{ profile.id };
+        std::wstring current = profile.parentId;
+        size_t depth = 1;
+        while (!current.empty()) {
+            if (std::find(visited.begin(), visited.end(), current) != visited.end()) return false;
+            if (depth > 8) return false;
+            visited.push_back(current);
+            const auto ancestor = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
+                return candidate.id == current && candidate.action == L"group";
+            });
+            if (ancestor == profiles.end()) return false;
+            current = ancestor->parentId;
+            ++depth;
+        }
+    }
+    return true;
+}
+
 std::wstring ReplaceToken(const std::wstring& input, const std::wstring& token, const std::wstring& value) {
     std::wstring result = input;
     size_t position = 0;
@@ -185,7 +212,7 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
 }
 
 bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
-    if (profiles.size() > kMaxProfiles) return false;
+    if (profiles.size() > kMaxProfiles || !HasValidParentHierarchy(profiles)) return false;
     const auto path = GetProfileStorePath();
     if (path.empty()) return false;
     const auto directory = path.substr(0, path.find_last_of(L"\\/"));
