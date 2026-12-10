@@ -148,8 +148,17 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         const auto parent = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
             return candidate.id == p.parentId && candidate.action == L"group";
         });
-        const std::wstring& anchor = parent != profiles.end() ? parent->executable : p.executable;
-        p.executable = GetSevenZipActionExecutable(anchor, p.action);
+        // New-format groups intentionally have no executable path. Prefer the
+        // legacy group anchor only when it actually exists; otherwise derive the
+        // sibling tool from this child's persisted full executable path. Without
+        // this guard, an empty group path turns "7zFM.exe" into a bare filename
+        // on every manager restart and Explorer cannot launch the action.
+        const std::wstring& anchor =
+            parent != profiles.end() && !parent->executable.empty()
+                ? parent->executable
+                : p.executable;
+        if (!anchor.empty())
+            p.executable = GetSevenZipActionExecutable(anchor, p.action);
     }
 
     // Group containers do not own executables. Older 7-Zip preset files stored
