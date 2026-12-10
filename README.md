@@ -2,7 +2,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Status](https://img.shields.io/badge/status-prototype-orange)](#project-status)
+[![Version](https://img.shields.io/badge/version-1.1.1.0-blue)](#current-release)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Generic manager implementation in progress.** The feature branch now registers independent one-level Explorer command flyouts for 7-Zip and 7-Zip ZS (avoiding unsupported nested IExplorerCommand subcommands), alongside the general WinContext command entry and dedicated archive actions (Add to Archive dialog, quick 7z/ZIP creation, Extract Files dialog, extract here, extract to an archive-named folder, test, and open archives). It also contains the native profile editor, LockHunter detection, and a system-menu inventory with reversible registry-key quarantine for supported classic registrations. Windows CI is rebuilding this change; real Windows 11 Explorer runtime testing is still required, so this is not yet a stable release.
+**Version 1.1.1.0 has passed Windows x64 CI and has been manually tested on Windows 11 26H2.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -53,14 +53,17 @@ A single project-owned package signing certificate can sign successive builds of
 - 64-bit Windows.
 - A compatible executable for each menu profile; third-party applications are not bundled.
 
-## Current test build
+## Current release
 
-The existing v0.1.4 release is still the LockHunter-specific GUI prototype:
+**WinContext 1.1.1.0 — Windows x64**
 
-- [Download v0.1.4 Windows x64 prototype](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v0.1.4/LockHunterWin11Menu-Windows-x64.zip)
-- [View v0.1.4 release notes](https://github.com/Otakukisaragishintaro/WinContext/releases/tag/v0.1.4)
+- [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
+- The 1.1.1.0 package fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
+- The package version is incremented so Windows can update an installed 1.1.0.0 package rather than rejecting changed contents under the same package identity and version.
+- Download the complete installer ZIP from the Releases page. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
+- This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
 
-It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GUI asks for LockHunter64.exe, and its shell command is hard-coded for LockHunter.
+The historical v0.1.4 release is a LockHunter-only prototype and is not the current installer.
 
 ## Development roadmap
 
@@ -77,7 +80,8 @@ It is not yet a general-purpose 7-Zip / 7-Zip ZS installer. The old release's GU
 - [x] Add automatic migration from the LockHunter-only prototype.
 - [ ] Add profile import/export.
 - [x] Add initial read-only inventory and reversible quarantine/restore for supported classic registry shell verbs and COM context-menu handlers.
-- [ ] Validate registration, COM activation, menu rendering, registry quarantine, restore, and invocation on Windows 11 26H2.
+- [x] Manually verify package installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2.
+- [ ] Expand manual validation to all actions, item types, and third-party shell-extension combinations.
 
 ### System menu manager coverage
 
