@@ -55,7 +55,7 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.1.6.0 — Windows x64**
+**WinContext 1.1.6.0 — Windows x64（正式发布）**
 
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
