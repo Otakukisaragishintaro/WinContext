@@ -11,6 +11,9 @@
 #include "Config.h"
 #include "MenuManager.h"
 
+// WinContext native profile manager. Keep UI and profile validation in this process;
+// Explorer-facing COM callbacks live in ContextMenu.cpp and must remain lightweight.
+
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "shell32.lib")
@@ -21,9 +24,12 @@ enum : int {
     IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
-    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028, IDC_BULK_GROUP_LABEL = 1029
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028, IDC_BULK_GROUP_LABEL = 1029, IDC_ABOUT = 1030,
+    IDC_ABOUT_GITHUB = 1031, IDC_ABOUT_CLOSE = 1032
 };
-HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
+constexpr wchar_t kWinContextVersion[] = L"1.1.9.0";
+constexpr wchar_t kWinContextRepository[] = L"https://github.com/Otakukisaragishintaro/WinContext";
+HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{}, g_aboutWindow{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{}, g_parentGroup{};
 HWND g_labelParent{}, g_bulkGroup{}, g_bulkGroupLabel{};
 std::vector<std::wstring> g_parentIds, g_bulkParentIds;
@@ -102,7 +108,8 @@ void LayoutMainWindow(HWND hwnd) {
     auto move = [&](HWND control, int x, int y, int w, int h) {
         if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
     };
-    move(g_title, margin, 14, width - margin * 2, 28);
+    move(g_title, margin, 14, width - margin * 2 - 104, 28);
+    move(GetDlgItem(hwnd, IDC_ABOUT), width - margin - 88, 10, 88, 30);
     move(g_labelProfiles, margin, 50, leftWidth, 22);
     move(g_profiles, margin, 76, leftWidth, listHeight);
     move(GetDlgItem(hwnd, IDC_SELECT_ALL), margin, 86 + listHeight, 88, 30);
@@ -1022,11 +1029,85 @@ void ScanSystemMenus() {
         UpdateWindow(g_menuWindow);
     }
 }
+LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CREATE: {
+        const auto font = reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT));
+        auto add = [&](const wchar_t* cls, const wchar_t* text, DWORD style,
+            int x, int y, int width, int height, int id) {
+            HWND control = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+                x, y, width, height, hwnd,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+                GetModuleHandleW(nullptr), nullptr);
+            if (control) SendMessageW(control, WM_SETFONT, font, TRUE);
+            return control;
+        };
+        add(L"STATIC", L"WinContext", SS_LEFT, 24, 22, 360, 30, 0);
+        add(L"STATIC", (std::wstring(L"版本：") + kWinContextVersion).c_str(),
+            SS_LEFT, 24, 58, 360, 24, 0);
+        add(L"STATIC", L"Windows 11 右键菜单扩展管理器", SS_LEFT, 24, 88, 360, 24, 0);
+        add(L"STATIC", L"开源许可证：MIT License", SS_LEFT, 24, 118, 360, 24, 0);
+        add(L"STATIC", L"GitHub：", SS_LEFT, 24, 154, 70, 24, 0);
+        add(L"STATIC", kWinContextRepository, SS_LEFT | SS_NOPREFIX,
+            92, 154, 330, 24, 0);
+        add(L"BUTTON", L"打开 GitHub 仓库", BS_PUSHBUTTON | WS_TABSTOP,
+            24, 202, 150, 32, IDC_ABOUT_GITHUB);
+        add(L"BUTTON", L"关闭", BS_DEFPUSHBUTTON | WS_TABSTOP,
+            328, 202, 94, 32, IDC_ABOUT_CLOSE);
+        return 0;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wp) == IDC_ABOUT_GITHUB) {
+            ShellExecuteW(hwnd, L"open", kWinContextRepository, nullptr, nullptr, SW_SHOWNORMAL);
+            return 0;
+        }
+        if (LOWORD(wp) == IDC_ABOUT_CLOSE) {
+            DestroyWindow(hwnd);
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        return 0;
+    case WM_DESTROY:
+        if (g_aboutWindow == hwnd) g_aboutWindow = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void ShowAbout() {
+    if (g_aboutWindow && IsWindow(g_aboutWindow)) {
+        ShowWindow(g_aboutWindow, SW_SHOW);
+        SetForegroundWindow(g_aboutWindow);
+        return;
+    }
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = AboutProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"WinContextAboutWindow";
+    RegisterClassW(&wc);
+    g_aboutWindow = CreateWindowExW(WS_EX_DLGMODALFRAME, wc.lpszClassName,
+        L"关于 WinContext", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+        CW_USEDEFAULT, CW_USEDEFAULT, 470, 292, g_window, nullptr, wc.hInstance, nullptr);
+    if (!g_aboutWindow) return;
+    RECT owner{}, dialog{};
+    GetWindowRect(g_window, &owner);
+    GetWindowRect(g_aboutWindow, &dialog);
+    const int x = owner.left + ((owner.right - owner.left) - (dialog.right - dialog.left)) / 2;
+    const int y = owner.top + ((owner.bottom - owner.top) - (dialog.bottom - dialog.top)) / 2;
+    SetWindowPos(g_aboutWindow, HWND_TOP, x, y, 0, 0, SWP_NOSIZE | SWP_SHOWWINDOW);
+    UpdateWindow(g_aboutWindow);
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
         g_window = hwnd;
         g_title = Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
+        Control(0, L"BUTTON", L"关于", BS_PUSHBUTTON | WS_TABSTOP, 1000, 10, 88, 30, IDC_ABOUT);
         g_labelProfiles = Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 310, 22, 0);
         g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | LBS_EXTENDEDSEL | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
         Control(0, L"BUTTON", L"全选", BS_PUSHBUTTON | WS_TABSTOP, 20, 670, 88, 30, IDC_SELECT_ALL);
@@ -1099,6 +1180,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 } else { EnableWindow(g_name, TRUE); EnableWindow(g_exe, TRUE); EnableWindow(g_args, TRUE); EnableWindow(g_extensions, TRUE); EnableWindow(g_parentGroup, TRUE); }
             }
             return 0;
+        case IDC_ABOUT: ShowAbout(); return 0;
         case IDC_BROWSE: BrowseExecutable(); return 0;
         case IDC_BROWSE_FOLDER: BrowseLockHunterFolder(); return 0;
         case IDC_ADD: AddProfile(); return 0;
@@ -1120,7 +1202,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
         break;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY:
+        if (g_aboutWindow && IsWindow(g_aboutWindow)) DestroyWindow(g_aboutWindow);
+        PostQuitMessage(0);
+        return 0;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
