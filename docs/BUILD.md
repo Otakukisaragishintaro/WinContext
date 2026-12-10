@@ -20,8 +20,8 @@ The script compiles:
 
 - `ContextMenu.dll` — profile-driven `IExplorerCommand` provider and submenu.
 - `WinContextHost.exe` — sparse MSIX package host.
-- `WinContextManager.exe` — native GUI for modern profiles, Quick Add, legacy context-menu inventory and creation, install and uninstall.
-- `WinContextTests.exe` — native regression tests for command-line quoting, registry backup/remove/restore, classic verb creation, selection tokens, and background-menu registration.
+- `WinContextManager.exe` — native GUI for profiles, Quick Add, system menu inventory, install and uninstall.
+- `WinContextTests.exe` — native regression tests for command-line quoting and registry backup/remove/restore.
 
 The test executable runs before package installation. The script then assembles and signs `WinContext.msix`, and registers it for the current user. The manager and test executable are in the `Build` output folder.
 
@@ -108,10 +108,6 @@ Do not mark the project stable until these are tested on real Windows 11 systems
 | Multiple selected files | Explicit list mode or one launch per item; no silent dropping |
 | Mixed unsupported selection | Command is hidden or invocation is rejected |
 | Disable a profile | Only that WinContext submenu item disappears |
-| Open the legacy menu page | Known classic menu registrations from both registry views are listed with their source and type |
-| Add a classic verb | A current-user entry appears under each selected file/folder/background/drive context |
-| Folder-background verb | Command receives the current folder path using `%V` |
-| Multi-select legacy verb | `Document` opens per selected item; `Player` receives the complete selection list |
 | Quarantine HKCU static verb | Backup is created and the active menu registration disappears |
 | Quarantine HKCU COM handler | Only the context-specific handler registration is removed; CLSID remains registered |
 | Restore quarantined entry | Original registration is restored without overwriting later changes |

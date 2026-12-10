@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — dedicated legacy context-menu manager
+
+- Add a separate **旧版右键菜单** page to the main manager window, distinct from modern WinContext profile configuration.
+- Expand known classic registry inventory to HKCU/HKLM, 32-bit/64-bit views, common shell roots, extension-specific registrations, resolved file-type ProgIDs, SystemFileAssociations, Applications, and context-specific COM handler roots.
+- Add search, type/status filters, registration source/command/icon details, and read-only treatment for ambiguous entries.
+- Preserve reversible quarantine/restore by backing up the complete context-specific registration subtree; never unregister shared COM classes or delete target applications.
+- Add current-user classic Shell verb creation for files, folders, folder background, and drives, with selected-path argument tokens and an ownership marker.
+- Add native regression coverage for classic verb creation, selection token expansion, quarantine, and restore.
+- This remains a development-branch feature until Windows 11 manual validation is completed; modern packaged extensions and nonstandard providers are not universally enumerable.
+
+
 ## 1.1.9.0 — Windows x64
 
 - Adopt the WinContext Non-Commercial Attribution License (WNCAL) 1.0 instead of the previous permissive MIT terms: mandatory author/repository attribution for permitted reuse and prohibition of resale, paid redistribution, and commercial use without written permission. This release package includes the complete license text.
