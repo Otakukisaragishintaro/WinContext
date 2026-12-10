@@ -21,6 +21,19 @@ bool SetDefaultString(HKEY key, const wchar_t* value) {
 
 int wmain() {
     bool ok = true;
+    const std::wstring sevenZipAnchor = L"C:\\Program Files\\7-Zip-ZS\\7zG.exe";
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-add-dialog") == sevenZipAnchor,
+        L"add dialog uses 7zG.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-extract-dialog") == sevenZipAnchor,
+        L"extract dialog uses 7zG.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-add-7z") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"quick archive uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-extract-here") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"quick extraction uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-test") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"archive test uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-open") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7zFM.exe", L"archive open uses 7zFM.exe");
     ok &= Check(QuoteWindowsArgument(L"") == L"\"\"", L"empty argument quoting");
     ok &= Check(QuoteWindowsArgument(L"plain") == L"\"plain\"", L"plain argument quoting");
     ok &= Check(QuoteWindowsArgument(L"C:\\Program Files\\Tool\\tool.exe") ==
