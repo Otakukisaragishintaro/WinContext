@@ -5,6 +5,7 @@
 #include <shlwapi.h>
 #include <string>
 #include <vector>
+#include <algorithm>
 #include <atomic>
 #include <new>
 #include "Config.h"
@@ -298,8 +299,9 @@ HRESULT ProfileEnumerator::Next(ULONG count, IExplorerCommand** commands, ULONG*
 
 class WinContextClassFactory final : public IClassFactory {
     std::atomic<ULONG> refs{1};
+    CommandScope scope;
 public:
-    WinContextClassFactory() { ++g_objects; }
+    explicit WinContextClassFactory(CommandScope value) : scope(value) { ++g_objects; }
     ~WinContextClassFactory() { --g_objects; }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** object) override {
         if (!object) return E_POINTER;
