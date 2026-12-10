@@ -163,7 +163,7 @@ bool RecoverPendingQuarantines() {
         HKEY parent{}, original{}, backup{};
         const REGSAM view = ViewFlag(it->registryView);
         if (RegOpenKeyExW(GetHive(it->hive), it->parent.c_str(), 0,
-                KEY_READ | KEY_WRITE | view, &parent) != ERROR_SUCCESS) {
+                KEY_READ | view, &parent) != ERROR_SUCCESS) {
             ++it; continue;
         }
         const LONG originalStatus = RegOpenKeyExW(parent, it->original.c_str(), 0,
@@ -815,6 +815,11 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     if (verifyResult == ERROR_SUCCESS) {
         RegCloseKey(parent);
         error = L"注册表项仍然存在，未确认隔离成功；恢复记录和备份已保留。";
+        return false;
+    }
+    if (verifyResult != ERROR_FILE_NOT_FOUND && verifyResult != ERROR_PATH_NOT_FOUND) {
+        RegCloseKey(parent);
+        error = L"无法确认注册表项是否已移除；隔离日志和完整备份均已保留，等待下次核验。";
         return false;
     }
 
