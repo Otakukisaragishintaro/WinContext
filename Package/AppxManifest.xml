@@ -11,7 +11,7 @@
   <Identity
     Name="Local.LockHunter.Win11ContextMenu"
     Publisher="CN=LockHunterWin11Menu"
-    Version="1.1.2.0"
+    Version="1.1.3.0"
     ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>WinContext</DisplayName>
