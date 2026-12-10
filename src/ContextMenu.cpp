@@ -388,7 +388,7 @@ public:
             if (group) {
                 for (const auto& p : profiles) {
                     if (p.enabled && p.parentId == group->id && p.action != L"group" &&
-                        !p.name.empty() && !p.executable.empty())
+                        !IsLockHunterProfile(p) && !p.name.empty() && !p.executable.empty())
                         visible.push_back(p);
                 }
             }
