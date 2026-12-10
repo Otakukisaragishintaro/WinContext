@@ -1,3 +1,9 @@
+## Unreleased
+
+- Make legacy-menu quarantine journal-first and recover interrupted operations from preserved registry snapshots.
+- Retain unresolved backups when the live registry key still exists, avoiding destructive guesses after partial registry deletion.
+- Restrict uninstallation certificate cleanup to the exact signer thumbprint shipped with the release; stop removing certificates by shared subject name.
+
 # Changelog
 
 ## 1.2.0.0 — Windows x64

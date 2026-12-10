@@ -215,6 +215,58 @@ int wmain() {
     }
     ok &= Check(found, L"disabled item is present in the restore journal");
 
+    // Simulate a crash after the live key was removed but before the final
+    // committed flag reached the journal. Inventory must finish the transaction.
+    if (found) {
+        wchar_t localAppData[32768]{};
+        const DWORD localLength = GetEnvironmentVariableW(L"LOCALAPPDATA",
+            localAppData, _countof(localAppData));
+        const std::wstring journalPath = localLength && localLength < _countof(localAppData)
+            ? std::wstring(localAppData) + L"\\WinContext\\menu-journal.ini" : L"";
+        bool journalEntryLocated = false;
+        if (!journalPath.empty()) {
+            const DWORD count = GetPrivateProfileIntW(L"Journal", L"Count", 0, journalPath.c_str());
+            for (DWORD i = 0; i < count && i < 512; ++i) {
+                const std::wstring section = L"Entry" + std::to_wstring(i);
+                wchar_t disabledName[512]{};
+                GetPrivateProfileStringW(section.c_str(), L"Disabled", L"",
+                    disabledName, _countof(disabledName), journalPath.c_str());
+                if (disabled.keyName == disabledName) {
+                    journalEntryLocated = WritePrivateProfileStringW(section.c_str(),
+                        L"PendingQuarantine", L"1", journalPath.c_str()) != FALSE;
+                    break;
+                }
+            }
+            WritePrivateProfileStringW(nullptr, nullptr, nullptr, journalPath.c_str());
+        }
+        ok &= Check(journalEntryLocated, L"locate and mark the quarantine journal as interrupted");
+        std::vector<MenuEntry> recoveredEntries;
+        EnumerateMenuEntries(recoveredEntries);
+        const auto recovered = std::find_if(recoveredEntries.begin(), recoveredEntries.end(),
+            [&](const MenuEntry& item) {
+                return item.disabled && item.keyName == disabled.keyName &&
+                    item.originalKeyName == keyName;
+            });
+        ok &= Check(recovered != recoveredEntries.end(),
+            L"inventory recovers a pending quarantine when the original key is absent");
+        if (journalEntryLocated) {
+            const DWORD count = GetPrivateProfileIntW(L"Journal", L"Count", 0, journalPath.c_str());
+            bool committed = false;
+            for (DWORD i = 0; i < count && i < 512; ++i) {
+                const std::wstring section = L"Entry" + std::to_wstring(i);
+                wchar_t disabledName[512]{};
+                GetPrivateProfileStringW(section.c_str(), L"Disabled", L"",
+                    disabledName, _countof(disabledName), journalPath.c_str());
+                if (disabled.keyName == disabledName) {
+                    committed = GetPrivateProfileIntW(section.c_str(),
+                        L"PendingQuarantine", 1, journalPath.c_str()) == 0;
+                    break;
+                }
+            }
+            ok &= Check(committed, L"recovery commits the pending journal state");
+        }
+    }
+
     if (found) {
         HKEY conflict{};
         if (RegCreateKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, nullptr, 0,

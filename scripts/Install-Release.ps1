@@ -41,13 +41,8 @@ if (!$package) {
     throw "WinContext package registration could not be confirmed. Review the AppX deployment error above."
 }
 
-# Remove obsolete self-signed test certificates from earlier WinContext builds.
-# The current package is already registered with the new signer at this point.
-foreach ($store in @("Root", "TrustedPeople")) {
-    Get-ChildItem -Path "Cert:\LocalMachine\$store" |
-        Where-Object { $_.Subject -eq $certObject.Subject -and $_.Thumbprint -ne $certObject.Thumbprint } |
-        Remove-Item -Force
-}
+# Do not remove other certificates that merely share the same display subject.
+# Older build certificates can be removed manually after checking their thumbprints.
 
 Write-Host ""
 Write-Host "WinContext extension installation completed."

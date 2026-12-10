@@ -1,3 +1,9 @@
+## Reliability hardening (in progress)
+
+Legacy-menu quarantine now persists a pending journal record before changing the live registry key. The next inventory pass promotes a pending operation only when the original key is absent and its backup is present. If the original key still exists, WinContext keeps the journal and snapshot for manual inspection rather than assuming the delete was complete; this is intentionally conservative because a recursive registry deletion can be interrupted partway through.
+
+The release uninstaller removes only the certificate whose thumbprint matches the certificate bundled beside that release. If the certificate file is unavailable, it leaves trust stores unchanged.
+
 # WinContext architecture and implementation plan
 
 ## Product scope

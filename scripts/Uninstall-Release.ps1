@@ -24,12 +24,22 @@ if ($package) {
     Write-Host "WinContext Explorer extension is not installed."
 }
 
-$testSignerSubject = "CN=LockHunterWin11Menu"
-foreach ($store in @("Root", "TrustedPeople")) {
-    Get-ChildItem -Path "Cert:\LocalMachine\$store" |
-        Where-Object { $_.Subject -eq $testSignerSubject } |
-        Remove-Item -Force
-    Write-Host "Removed WinContext test certificates from LocalMachine\$store when present."
+# Remove only the exact signer shipped beside this release. If the certificate
+# file is absent, leave the trust stores untouched rather than guessing by subject.
+$certificate = Join-Path $PSScriptRoot "LockHunterWin11Menu.cer"
+if (Test-Path -LiteralPath $certificate -PathType Leaf) {
+    $signer = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($certificate)
+    $thumbprint = $signer.Thumbprint
+    foreach ($store in @("Root", "TrustedPeople")) {
+        $matches = Get-ChildItem -Path "Cert:\LocalMachine\$store" |
+            Where-Object { $_.Thumbprint -eq $thumbprint }
+        foreach ($match in $matches) {
+            Remove-Item -LiteralPath $match.PSPath -Force
+        }
+        Write-Host "Removed exact WinContext signer $thumbprint from LocalMachine\$store when present."
+    }
+} else {
+    Write-Warning "The release certificate file is missing; no certificates were removed."
 }
 
 # Keep %LOCALAPPDATA%\WinContext and the legacy LockHunter config.

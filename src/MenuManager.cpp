@@ -38,6 +38,8 @@ struct JournalRecord {
     DWORD registryView = kDefaultRegistryView;
     bool managedByWinContext = false;
     bool restored = false;
+    // State 1 is a durable quarantine intent written before deleting the live key.
+    bool pendingQuarantine = false;
 };
 
 HKEY GetHive(const std::wstring& hive) {
@@ -82,6 +84,7 @@ std::vector<JournalRecord> LoadJournal() {
             ? KEY_WOW64_32KEY : KEY_WOW64_64KEY;
         r.managedByWinContext = GetPrivateProfileIntW(section.c_str(), L"Managed", 0, path.c_str()) != 0;
         r.restored = GetPrivateProfileIntW(section.c_str(), L"Restored", 0, path.c_str()) != 0;
+        r.pendingQuarantine = GetPrivateProfileIntW(section.c_str(), L"PendingQuarantine", 0, path.c_str()) != 0;
         if (!r.hive.empty() && !r.parent.empty() && !r.original.empty() && !r.disabled.empty())
             records.push_back(std::move(r));
     }
@@ -120,6 +123,7 @@ bool SaveJournal(const std::vector<JournalRecord>& records) {
         put(L"View", r.registryView == KEY_WOW64_32KEY ? L"32" : L"64");
         put(L"Managed", r.managedByWinContext ? L"1" : L"0");
         put(L"Restored", r.restored ? L"1" : L"0");
+        put(L"PendingQuarantine", r.pendingQuarantine ? L"1" : L"0");
     }
     WritePrivateProfileStringW(nullptr, nullptr, nullptr, temp.c_str());
     if (!ok) {
@@ -141,6 +145,48 @@ bool IsAllowedParent(const std::wstring& parent) {
         parent.find_first_of(L"/") != std::wstring::npos) return false;
     return EndsWithInsensitive(parent, L"\\shell") ||
         EndsWithInsensitive(parent, L"\\shellex\\ContextMenuHandlers");
+}
+
+bool RecoverPendingQuarantines() {
+    auto records = LoadJournal();
+    bool changed = false;
+    for (auto it = records.begin(); it != records.end();) {
+        if (!it->pendingQuarantine) { ++it; continue; }
+        // Journal contents are user-writable; validate every locator before
+        // using it for registry inspection during crash recovery.
+        const bool safe = (it->hive == L"HKCU" || it->hive == L"HKLM") &&
+            IsAllowedParent(it->parent) && !it->original.empty() &&
+            it->original.find_first_of(L"\\/") == std::wstring::npos &&
+            it->backup.rfind(L"Software\\WinContext\\RegistryBackups\\", 0) == 0 &&
+            it->backup.find(L"..") == std::wstring::npos;
+        if (!safe) { ++it; continue; }
+        HKEY parent{}, original{}, backup{};
+        const REGSAM view = ViewFlag(it->registryView);
+        if (RegOpenKeyExW(GetHive(it->hive), it->parent.c_str(), 0,
+                KEY_READ | KEY_WRITE | view, &parent) != ERROR_SUCCESS) {
+            ++it; continue;
+        }
+        const LONG originalStatus = RegOpenKeyExW(parent, it->original.c_str(), 0,
+            KEY_READ | view, &original);
+        if (original) RegCloseKey(original);
+        const LONG backupStatus = RegOpenKeyExW(HKEY_CURRENT_USER, it->backup.c_str(), 0,
+            KEY_READ | KEY_WOW64_64KEY, &backup);
+        if (backup) RegCloseKey(backup);
+        RegCloseKey(parent);
+        if (originalStatus == ERROR_FILE_NOT_FOUND && backupStatus == ERROR_SUCCESS) {
+            // The live key is gone and the complete snapshot remains: finish
+            // the interrupted quarantine by promoting the intent to committed.
+            it->pendingQuarantine = false;
+            ++it;
+            changed = true;
+        } else {
+            // If the live key still exists, recursive deletion may have been
+            // interrupted partway through. Keep BOTH the snapshot and journal;
+            // never discard the only complete copy based on root-key existence.
+            ++it;
+        }
+    }
+    return !changed || SaveJournal(records);
 }
 
 bool IsProtectedVerb(const std::wstring& name) {
@@ -472,7 +518,9 @@ void AppendDisabled(std::vector<MenuEntry>& entries) {
         e.originalKeyName = r.original;
         e.displayName = r.display;
         e.context = r.context;
-        e.registryType = L"已隔离（备份可恢复）";
+        e.registryType = r.pendingQuarantine
+            ? L"隔离事务待核验（完整备份保留）"
+            : L"已隔离（备份可恢复）";
         e.backupKey = r.backup;
         e.registryView = r.registryView;
         e.managedByWinContext = r.managedByWinContext;
@@ -566,6 +614,7 @@ bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& key
 bool EnumerateMenuEntries(std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
     entries.clear();
     if (summary) *summary = {};
+    RecoverPendingQuarantines();
     const struct Root {
         const wchar_t* path;
         const wchar_t* context;
@@ -729,16 +778,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         return false;
     }
 
-    const LONG deleteResult = RegDeleteTreeW(parent, entry.keyName.c_str());
-    if (deleteResult != ERROR_SUCCESS) {
-        RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
-        RegCloseKey(parent);
-        error = deleteResult == ERROR_ACCESS_DENIED
-            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
-            : L"无法从活动菜单注册位置移除该项目；未完成更改。";
-        return false;
-    }
-
+    // Persist the recovery record BEFORE touching the live registration.
     auto records = LoadJournal();
     JournalRecord record;
     record.hive = entry.hive;
@@ -750,30 +790,44 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
     record.backup = backupPath;
     record.registryView = entry.registryView;
     record.managedByWinContext = entry.managedByWinContext;
-    records.push_back(std::move(record));
+    record.pendingQuarantine = true;
+    records.push_back(record);
     if (!SaveJournal(records)) {
-        HKEY backup{}, destination{};
-        bool rollbackSucceeded = false;
-        if (RegOpenKeyExW(HKEY_CURRENT_USER, backupPath.c_str(), 0,
-                KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS &&
-            RegCreateKeyExW(parent, entry.keyName.c_str(), 0, nullptr,
-                REG_OPTION_NON_VOLATILE, KEY_WRITE | view,
-                nullptr, &destination, nullptr) == ERROR_SUCCESS) {
-            rollbackSucceeded = RegCopyTreeW(backup, nullptr, destination) == ERROR_SUCCESS;
-            RegCloseKey(destination);
-            RegCloseKey(backup);
-        } else if (backup) {
-            RegCloseKey(backup);
-        }
+        RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
         RegCloseKey(parent);
-        if (rollbackSucceeded) {
-            RegDeleteTreeW(HKEY_CURRENT_USER, backupPath.c_str());
-            error = L"操作记录写入失败，原始菜单项已从备份恢复。";
-        } else {
-            error = L"操作记录写入失败，自动恢复未能确认成功；原始备份仍保留在 HKCU\\Software\\WinContext\\RegistryBackups 下。请勿清理该备份。";
-        }
+        error = L"无法持久化隔离恢复记录，原始菜单项保持不变，操作已取消。";
         return false;
     }
+
+    const LONG deleteResult = RegDeleteTreeW(parent, entry.keyName.c_str());
+    if (deleteResult != ERROR_SUCCESS) {
+        RegCloseKey(parent);
+        error = deleteResult == ERROR_ACCESS_DENIED
+            ? L"没有权限修改该项目。HKLM 项目需要以管理员身份重新打开 WinContext。"
+            : L"移除操作未能完整确认。WinContext 保留了隔离日志和完整备份；请先检查该菜单项，不要手动删除备份。";
+        return false;
+    }
+
+    HKEY verify{};
+    const LONG verifyResult = RegOpenKeyExW(parent, entry.keyName.c_str(), 0,
+        KEY_READ | view, &verify);
+    if (verify) RegCloseKey(verify);
+    if (verifyResult == ERROR_SUCCESS) {
+        RegCloseKey(parent);
+        error = L"注册表项仍然存在，未确认隔离成功；恢复记录和备份已保留。";
+        return false;
+    }
+
+    for (auto& saved : records) {
+        if (saved.disabled == disabledName && saved.parent == entry.parentPath &&
+            saved.hive == entry.hive && saved.registryView == entry.registryView) {
+            saved.pendingQuarantine = false;
+            break;
+        }
+    }
+    // If this update fails, the pre-delete intent and backup remain durable;
+    // the next inventory pass will promote it after confirming the key is gone.
+    SaveJournal(records);
     RegCloseKey(parent);
     NotifyShellAssociationChanged();
     return true;
