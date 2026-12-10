@@ -433,6 +433,7 @@ void SaveSelected() {
 }
 
 void DeleteSelected() {
+    if (SelectedProfileIndices().size() > 1) { DeleteSelectedProfiles(); return; }
     if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
     const std::wstring prompt = L"确定删除 WinContext 配置项“" + g_items[g_selected].name +
         L"”吗？\n\n这只会删除 WinContext 保存的配置，不会卸载或删除目标软件。";
@@ -449,6 +450,7 @@ void DeleteSelected() {
 }
 
 void ToggleSelected() {
+    if (SelectedProfileIndices().size() > 1) { ToggleSelectedProfiles(); return; }
     if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
     g_items[g_selected].enabled = !g_items[g_selected].enabled;
     Persist();
