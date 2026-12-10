@@ -31,12 +31,15 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
         }
         const bool isDrive = PathIsRootW(path) != FALSE;
         const bool isFolder = (attributes & SFGAO_FOLDER) != 0;
+        // Evaluate the suffix while the filesystem path is still alive.
+        // The old order freed this buffer first, causing undefined behavior and
+        // intermittent hiding of archive actions (including ZIP extraction).
+        const bool extensionMatches = isDrive || isFolder || IsProfileFileExtensionAllowed(profile, path);
         CoTaskMemFree(path);
         const bool supported = isDrive ? ((profile.itemTypes & ProfileDrives) != 0)
             : (isFolder ? ((profile.itemTypes & ProfileDirectories) != 0)
                         : ((profile.itemTypes & ProfileFiles) != 0));
-        if (!supported) return false;
-        if (!isDrive && !isFolder && !IsProfileFileExtensionAllowed(profile, path)) return false;
+        if (!supported || !extensionMatches) return false;
     }
     return true;
 }

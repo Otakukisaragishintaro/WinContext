@@ -50,6 +50,8 @@ int wmain() {
     ok &= Check(IsProfileFileExtensionAllowed(extensionProfile, testFile), L"custom compound suffix is accepted");
     extensionProfile.fileExtensions = L".zip;.7z";
     ok &= Check(!IsProfileFileExtensionAllowed(extensionProfile, testFile), L"unlisted suffix is rejected");
+    extensionProfile.fileExtensions = L".tar.gz";
+    ok &= Check(IsProfilePathSupported(extensionProfile, testFile), L"custom compound suffix passes profile scope");
     extensionProfile.fileExtensions.clear();
     ok &= Check(IsProfileFileExtensionAllowed(extensionProfile, testFile), L"empty suffix filter accepts any regular file");
     DeleteFileW(testFile.c_str());

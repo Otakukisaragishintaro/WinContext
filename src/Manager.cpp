@@ -101,13 +101,34 @@ void RefreshList() {
     } else g_selected = -1;
 }
 
+std::wstring BuiltinActionDescription(const ToolProfile& p) {
+    if (p.action == L"group") return L"分组容器：不直接启动程序，子菜单由下方配置项组成。";
+    if (p.action == L"7z-add-dialog") return L"自动生成：7zG.exe a -ad -saa …（打开添加到压缩包对话框）";
+    if (p.action == L"7z-add-7z") return L"自动生成：7z.exe a -t7z …（直接创建 7z 压缩包）";
+    if (p.action == L"7z-add-zip") return L"自动生成：7z.exe a -tzip …（直接创建 ZIP 压缩包）";
+    if (p.action == L"7z-extract-dialog") return L"自动生成：7zG.exe x -ad …（打开解压对话框）";
+    if (p.action == L"7z-extract-here") return L"自动生成：7z.exe x …（解压到当前目录）";
+    if (p.action == L"7z-extract-folder") return L"自动生成：7z.exe x -o…（解压到同名文件夹）";
+    if (p.action == L"7z-test") return L"自动生成：7z.exe t …（测试压缩包）";
+    if (p.action == L"7z-open") return L"自动生成：7zFM.exe <压缩包路径>（在文件管理器中打开）";
+    return {};
+}
+
+bool IsBuiltinProfile(const ToolProfile& p) {
+    return p.action == L"group" || p.action.rfind(L"7z-", 0) == 0;
+}
+
 void ShowSelected() {
     if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
     const auto& p = g_items[g_selected];
     g_loading = true;
     SetWindowTextW(g_name, p.name.c_str());
     SetWindowTextW(g_exe, p.executable.c_str());
-    SetWindowTextW(g_args, p.arguments.c_str());
+    const bool builtin = IsBuiltinProfile(p);
+    const std::wstring actionDescription = BuiltinActionDescription(p);
+    SetWindowTextW(g_args, builtin ? actionDescription.c_str() : p.arguments.c_str());
+    EnableWindow(g_args, builtin ? FALSE : TRUE);
+    EnableWindow(g_listMode, builtin ? FALSE : TRUE);
     SetWindowTextW(g_extensions, p.fileExtensions.c_str());
     SendMessageW(g_files, BM_SETCHECK, (p.itemTypes & ProfileFiles) ? BST_CHECKED : BST_UNCHECKED, 0);
     SendMessageW(g_folders, BM_SETCHECK, (p.itemTypes & ProfileDirectories) ? BST_CHECKED : BST_UNCHECKED, 0);
@@ -120,9 +141,11 @@ bool ReadFields(ToolProfile& p) {
     wchar_t name[512]{}, exe[32768]{}, args[8192]{}, extensions[4096]{};
     GetWindowTextW(g_name, name, _countof(name));
     GetWindowTextW(g_exe, exe, _countof(exe));
-    GetWindowTextW(g_args, args, _countof(args));
+    if (!IsBuiltinProfile(p)) GetWindowTextW(g_args, args, _countof(args));
     GetWindowTextW(g_extensions, extensions, _countof(extensions));
-    p.name = name; p.executable = exe; p.arguments = args; p.fileExtensions = extensions;
+    p.name = name; p.executable = exe;
+    if (!IsBuiltinProfile(p)) p.arguments = args;
+    p.fileExtensions = extensions;
     p.itemTypes = 0;
     if (SendMessageW(g_files, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileFiles;
     if (SendMessageW(g_folders, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileDirectories;
@@ -423,7 +446,9 @@ void QuickAdd() {
             if (p.itemTypes & ProfileFiles) scope += L"文件 ";
             if (p.itemTypes & ProfileDirectories) scope += L"文件夹 ";
             if (p.itemTypes & ProfileDrives) scope += L"磁盘 ";
-            summary += p.name + L"\n" + p.executable + L"\n参数：" + p.arguments +
+            const std::wstring parameterInfo = IsBuiltinProfile(p)
+                ? BuiltinActionDescription(p) : (L"参数：" + p.arguments);
+            summary += p.name + L"\n" + p.executable + L"\n" + parameterInfo +
                 L"\n生效范围：" + scope + L"\n\n";
         }
         summary += L"确认保存这些配置，并安装 / 更新 WinContext 资源管理器扩展吗？";
@@ -613,7 +638,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 344, 116, 500, 22, 0);
         g_exe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 344, 142, 405, 26, IDC_EXE);
         Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 760, 142, 84, 26, IDC_BROWSE);
-        Control(0, L"STATIC", L"启动参数模板（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT, 344, 184, 520, 22, 0);
+        Control(0, L"STATIC", L"启动参数模板 / 内置操作说明（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT, 344, 184, 520, 22, 0);
         g_args = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 344, 210, 500, 26, IDC_ARGS);
         Control(0, L"STATIC", L"生效范围", SS_LEFT, 344, 254, 200, 22, 0);
         g_files = Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 280, 70, 24, IDC_FILES);

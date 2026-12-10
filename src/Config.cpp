@@ -262,11 +262,17 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
         return false;
     }
 
-    // Built-in 7-Zip / 7-Zip ZS cascading-menu actions. These use the
-    // application's GUI command-line front-end, not a generic "open file" launch.
+    // Built-in 7-Zip / 7-Zip ZS actions use the executable suited to each
+    // operation: 7zG.exe for interactive dialogs, 7z.exe for silent quick
+    // operations, and 7zFM.exe for opening the file manager.
     if (profile.action.rfind(L"7z-", 0) == 0) {
         std::wstring tool = profile.executable;
         std::wstring params;
+        const size_t exeSlash = tool.find_last_of(L"\\/");
+        const std::wstring exeDirectory = exeSlash == std::wstring::npos ? L"" : tool.substr(0, exeSlash + 1);
+        auto siblingTool = [&](const wchar_t* filename) {
+            return exeDirectory + filename;
+        };
         const auto& selected = accepted.front();
         const size_t slash = selected.find_last_of(L"\\/");
         const std::wstring parent = slash == std::wstring::npos ? L"." : selected.substr(0, slash);
@@ -275,23 +281,24 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
         const std::wstring stem = (dot == std::wstring::npos || dot == 0) ? leaf : leaf.substr(0, dot);
 
         if (profile.action == L"7z-open") {
-            const size_t exeSlash = tool.find_last_of(L"\\/");
-            tool = (exeSlash == std::wstring::npos ? std::wstring{} : tool.substr(0, exeSlash + 1)) + L"7zFM.exe";
+            tool = siblingTool(L"7zFM.exe");
             if (accepted.size() != 1 || !IsProfileFileExtensionAllowed(profile, selected)) {
                 if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
                 return false;
             }
             params = QuoteWindowsArgument(selected);
         } else if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-test") {
-            if (accepted.size() != 1 || !IsArchivePath(selected)) {
+            if (accepted.size() != 1 || !IsProfileFileExtensionAllowed(profile, selected)) {
                 if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
                 return false;
             }
             if (profile.action == L"7z-test") {
+                tool = siblingTool(L"7z.exe");
                 params = L"t " + QuoteWindowsArgument(selected);
             } else if (profile.action == L"7z-extract-dialog") {
                 params = L"x -ad " + QuoteWindowsArgument(selected);
             } else {
+                tool = siblingTool(L"7z.exe");
                 params = L"x " + QuoteWindowsArgument(selected);
                 if (profile.action == L"7z-extract-folder")
                     params += L" " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem);
@@ -307,6 +314,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
             std::wstring archive = parent + L"\\";
             archive += accepted.size() == 1 ? stem : L"压缩包";
             archive += format == L"zip" ? L".zip" : L".7z";
+            tool = siblingTool(L"7z.exe");
             params = L"a -t" + format + L" " + QuoteWindowsArgument(archive);
             for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
         } else {
