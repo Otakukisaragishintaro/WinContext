@@ -13,7 +13,7 @@ The project is source-available under a non-commercial attribution license; see 
 
 ## Project status
 
-**Version 1.1.9.0 adds a native About window with the project version, WNCAL 1.0 license, and a button linking to this GitHub repository. It also completes the open-source documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**The current 1.1.9.0 release adds a native About window with the project version, WNCAL 1.0 license, and a button linking to this GitHub repository. It also completes the project documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested release provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, and the native profile manager. A separate development branch is adding a dedicated legacy-menu page for scanning supported classic registry entries, inspecting their source and command, reversible quarantine/restore, and creating new classic Shell verbs. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -101,15 +101,24 @@ The historical v0.1.4 release is a LockHunter-only prototype and is not the curr
 - [x] Allow assigning and moving profiles between groups or the standalone WinContext menu.
 - [x] Support multi-select, select all / clear selection, batch group assignment, batch enable/disable, and batch deletion.
 - [ ] Add profile import/export.
-- [x] Add initial read-only inventory and reversible quarantine/restore for supported classic registry shell verbs and COM context-menu handlers.
+- [x] Add classic registry inventory and reversible quarantine/restore for supported shell verbs and context-specific COM handler registrations.
+- [ ] Complete the dedicated legacy-menu GUI page and create-new-classic-verb workflow; validate it on Windows 11.
 - [x] Manually verify package installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2.
 - [ ] Expand manual validation to all actions, item types, and third-party shell-extension combinations.
 
-### System menu manager coverage
+### Legacy menu manager coverage
 
-The initial system inventory scans common `Software\Classes` locations for classic shell verbs, extension-specific verbs, and `shellex\ContextMenuHandlers` registrations in the 64-bit HKCU/HKLM views. Supported entries can be quarantined by copying the complete context-specific registry subtree to a per-user backup location and then removing only that context registration key. The journal supports restoring the original key. This does not unregister the underlying COM class or delete the target application.
+The feature branch adds a dedicated page inside the main manager. It scans known classic registration families under `HKCU\Software\Classes` and `HKLM\Software\Classes` in both 32-bit and 64-bit registry views:
 
-Packaged application extensions, all modern Windows 11 menu providers, and arbitrary third-party registration schemes are not guaranteed to appear. Unsupported or unrecognized registration types must remain untouched. Quarantine is reversible removal, not permanent deletion. HKLM changes require launching the manager elevated; HKCU changes normally do not.
+- Common file, directory, directory-background, drive, folder, and desktop `shell` verbs.
+- Extension-specific `.ext\shell` and `.ext\shellex\ContextMenuHandlers` registrations, plus the resolved file-type ProgID's corresponding registrations.
+- `SystemFileAssociations`, `Applications\<name>\shell`, and common context-specific COM handler roots.
+
+The page supports search/filter, source/type/command inspection, reversible quarantine and restore, and a form for adding new classic Shell verbs to the current user's file, folder, folder-background, or drive context. New entries carry a WinContext ownership marker and can be found again in the inventory. The argument editor accepts `{selected}` and `{selected_list}`; it does not execute through cmd.exe or PowerShell.
+
+Quarantine copies the complete context-specific registry subtree to `HKCU\Software\WinContext\RegistryBackups`, then removes only that menu registration key. It does not unregister the shared COM class or delete the target application. HKLM changes require launching the manager elevated; HKCU changes normally do not.
+
+This is a broad inventory of known classic registry registration models, **not a guarantee that every menu visible in Windows can be enumerated**. Windows 11's modern first-layer menu, packaged application extensions, providers with private/nonstandard registration models, and built-in shell UI may not have a corresponding classic verb key. Unsupported or ambiguous records are read-only. Quarantine is reversible removal, not permanent deletion.
 
 ## Safety and compatibility
 
