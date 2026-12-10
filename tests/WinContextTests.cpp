@@ -323,6 +323,8 @@ int wmain() {
             DWORD valueBytes = sizeof(backgroundCommandValue), valueType = 0;
             DWORD modelBytes = sizeof(backgroundModel), modelType = 0;
             DWORD implied = 0, impliedBytes = sizeof(implied), impliedType = 0;
+            wchar_t noWorkingDirectory[8]{};
+            DWORD noWorkingBytes = sizeof(noWorkingDirectory), noWorkingType = 0;
             const std::wstring backgroundPath = backgroundEntry->parentPath + L"\\" + backgroundEntry->keyName;
             bool backgroundOk =
                 RegOpenKeyExW(HKEY_CURRENT_USER, backgroundPath.c_str(), 0,
@@ -333,6 +335,8 @@ int wmain() {
                         reinterpret_cast<BYTE*>(backgroundModel), &modelBytes) == ERROR_SUCCESS &&
                     RegQueryValueExW(backgroundVerb, L"ImpliedSelectionModel", nullptr, &impliedType,
                         reinterpret_cast<BYTE*>(&implied), &impliedBytes) == ERROR_SUCCESS &&
+                    RegQueryValueExW(backgroundVerb, L"NoWorkingDirectory", nullptr, &noWorkingType,
+                        reinterpret_cast<BYTE*>(noWorkingDirectory), &noWorkingBytes) == ERROR_SUCCESS &&
                     RegOpenKeyExW(backgroundVerb, L"command", 0,
                         KEY_READ | KEY_WOW64_64KEY, &backgroundCommand) == ERROR_SUCCESS &&
                     RegQueryValueExW(backgroundCommand, nullptr, nullptr, &valueType,
@@ -341,7 +345,7 @@ int wmain() {
             if (backgroundCommand) RegCloseKey(backgroundCommand);
             if (backgroundVerb) RegCloseKey(backgroundVerb);
             ok &= Check(backgroundOk && std::wstring(backgroundModel) == L"Single" &&
-                impliedType == REG_DWORD && implied == 1 &&
+                impliedType == REG_DWORD && implied == 1 && noWorkingType == REG_SZ &&
                 std::wstring(backgroundCommandValue).find(L"\"%V\"") != std::wstring::npos,
                 L"folder-background verbs use the current-folder macro and implied selection model");
         }
@@ -398,6 +402,9 @@ int wmain() {
             });
         ok &= Check(disabledLegacy != afterDisable.end(),
             L"new classic menu quarantine is recorded for restoration");
+        if (disabledLegacy != afterDisable.end())
+            ok &= Check(disabledLegacy->managedByWinContext,
+                L"quarantined WinContext menu retains its ownership marker in the journal");
         if (disabledLegacy != afterDisable.end())
             ok &= Check(SetMenuEntryDisabled(*disabledLegacy, false, error),
                 L"restore a quarantined newly created classic menu");
