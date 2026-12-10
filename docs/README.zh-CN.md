@@ -89,7 +89,7 @@
 WinContext 1.1.9.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
 - [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.9/WinContext-Windows-x64.zip)
 - [项目源码与问题反馈](https://github.com/Otakukisaragishintaro/WinContext)
-- 项目采用 WNCAL 1.0，详见仓库中的 `LICENSE` 文件。
+- 项目采用 WNCAL 1.0 非商业署名许可证，详见仓库中的 `LICENSE` 文件。任何允许的非商业再利用或再发布都必须注明原作者 **Otakukisaragishintaro** 并链接本仓库；未经事先书面许可，严禁出售、转售、收费分发、捆绑进付费产品或用于其他商业用途。该许可属于源码可见许可证，不是 OSI 认可的开源许可证。
 - 发布 ZIP 包含管理器、MSIX、公开测试证书、安装/卸载脚本、中英文说明和更新日志。
 - 解压完整 ZIP 到固定目录，保持管理器、MSIX、证书和脚本在同一目录，再运行 `WinContextManager.exe`。
 
