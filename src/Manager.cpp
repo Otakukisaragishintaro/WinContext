@@ -21,11 +21,11 @@ enum : int {
     IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
     IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
     IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
-    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019, IDC_BROWSE_FOLDER = 1020, IDC_PARENT = 1021, IDC_ADD_GROUP = 1022, IDC_SELECT_ALL = 1023, IDC_CLEAR_SELECTION = 1024, IDC_BULK_DELETE = 1025, IDC_BULK_GROUP = 1026, IDC_BULK_APPLY = 1027, IDC_BULK_TOGGLE = 1028, IDC_BULK_GROUP_LABEL = 1029
 };
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{}, g_parentGroup{};
-HWND g_labelParent{}, g_bulkGroup{};
+HWND g_labelParent{}, g_bulkGroup{}, g_bulkGroupLabel{};
 std::vector<std::wstring> g_parentIds, g_bulkParentIds;
 HWND g_title{}, g_labelProfiles{}, g_labelName{}, g_labelExe{}, g_labelArgs{}, g_labelScope{}, g_labelExtensions{};
 std::vector<ToolProfile> g_items;
@@ -98,7 +98,7 @@ void LayoutMainWindow(HWND hwnd) {
     const int leftWidth = 310;
     const int rightX = 354;
     const int rightWidth = (std::max)(480, width - rightX - margin);
-    const int listHeight = (std::max)(180, height - 270);
+    const int listHeight = (std::max)(160, height - 306);
     auto move = [&](HWND control, int x, int y, int w, int h) {
         if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
     };
@@ -109,8 +109,9 @@ void LayoutMainWindow(HWND hwnd) {
     move(GetDlgItem(hwnd, IDC_CLEAR_SELECTION), margin + 96, 86 + listHeight, 88, 30);
     move(GetDlgItem(hwnd, IDC_BULK_DELETE), margin + 192, 86 + listHeight, 118, 30);
     move(GetDlgItem(hwnd, IDC_BULK_TOGGLE), margin, 122 + listHeight, 110, 30);
-    move(g_bulkGroup, margin + 118, 122 + listHeight, 112, 30);
-    move(GetDlgItem(hwnd, IDC_BULK_APPLY), margin + 238, 122 + listHeight, 72, 30);
+    move(g_bulkGroupLabel, margin, 158 + listHeight + 4, 86, 22);
+    move(g_bulkGroup, margin + 88, 158 + listHeight, 142, 148);
+    move(GetDlgItem(hwnd, IDC_BULK_APPLY), margin + 238, 158 + listHeight, 72, 30);
     move(g_labelName, rightX, 50, rightWidth, 22);
     move(g_name, rightX, 76, rightWidth, 28);
     move(g_labelExe, rightX, 116, rightWidth, 22);
@@ -941,7 +942,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"BUTTON", L"取消选择", BS_PUSHBUTTON | WS_TABSTOP, 116, 670, 88, 30, IDC_CLEAR_SELECTION);
         Control(0, L"BUTTON", L"批量删除", BS_PUSHBUTTON | WS_TABSTOP, 212, 670, 118, 30, IDC_BULK_DELETE);
         Control(0, L"BUTTON", L"批量启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 20, 706, 110, 30, IDC_BULK_TOGGLE);
-        g_bulkGroup = Control(0, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 138, 702, 112, 180, IDC_BULK_GROUP);
+        g_bulkGroupLabel = Control(0, L"STATIC", L"批量所属分组", SS_LEFT, 20, 738, 86, 22, IDC_BULK_GROUP_LABEL);
+        g_bulkGroup = Control(0, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 108, 738, 142, 148, IDC_BULK_GROUP);
         Control(0, L"BUTTON", L"应用分组", BS_PUSHBUTTON | WS_TABSTOP, 258, 706, 72, 30, IDC_BULK_APPLY);
         g_labelName = Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 354, 50, 700, 22, 0);
         g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 76, 700, 28, IDC_NAME);
