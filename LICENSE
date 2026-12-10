@@ -1,21 +1,64 @@
-MIT License
+WinContext Non-Commercial Attribution License (WNCAL) 1.0
+Copyright (c) 2026 Otakukisaragishintaro
 
-Copyright (c) 2026 LockHunter Win11 Menu contributors
+This license applies to the WinContext project source code and accompanying
+project materials, except where a file or third-party component carries a
+different license notice.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Grant of permission
+You may view, study, compile, and modify this project for personal,
+educational, evaluation, and other non-commercial purposes.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+You may make and share copies or modified versions only for non-commercial
+purposes and only if you comply with all conditions below.
 
+2. Mandatory attribution
+Every copy or substantial portion of the source code, and every
+redistribution of the software or a modified version, must retain this
+copyright notice and include clearly visible attribution to the original
+project:
+
+  Original project: WinContext
+  Author / source: Otakukisaragishintaro
+  Repository: https://github.com/Otakukisaragishintaro/WinContext
+
+If you publish a fork, port, derivative work, binary, or modified distribution,
+you must identify that it is based on WinContext and provide the repository
+URL above in its accompanying documentation, About screen, or another
+reasonable location visible to recipients. You must clearly describe your
+modifications and must not imply that the original author endorses them.
+
+3. No resale or commercial use
+Without prior written permission from the copyright holder, you may not:
+- sell or resell this software, its source code, binaries, or a modified
+  version;
+- charge a fee for access to, delivery of, or distribution of this project
+  or a modified version;
+- bundle it in a paid product or service, or use it for commercial purposes;
+- use this project or a derivative work to provide a paid service.
+
+Donations or payments that are a condition of access, download, installation,
+or use are also prohibited without prior written permission.
+
+4. Preservation of terms
+You must provide recipients with a copy of this license and preserve all
+copyright, attribution, and license notices. You may not impose terms that
+remove or weaken the restrictions in this license. Modified files should be
+clearly identified as modified.
+
+5. Separate components
+Third-party software, libraries, trademarks, and assets remain subject to
+their respective owners' terms and licenses. This license does not grant
+rights to third-party components or authorize redistribution of third-party
+binaries.
+
+6. No warranty
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+FROM THE SOFTWARE OR ITS USE.
+
+This is a source-available, non-commercial license. It is not an OSI-approved
+Open Source Initiative license. For commercial licensing or other permissions,
+contact the copyright holder through the project repository.
