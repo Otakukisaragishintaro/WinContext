@@ -6,6 +6,9 @@
 #include "Config.h"
 #include "MenuManager.h"
 
+// Native regression coverage for profile persistence, nested-group safety,
+// argument quoting, archive path handling, and reversible registry operations.
+
 namespace {
 bool Check(bool condition, const wchar_t* message) {
     if (!condition) std::wcerr << L"FAIL: " << message << L"\n";
