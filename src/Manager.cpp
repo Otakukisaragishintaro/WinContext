@@ -89,6 +89,7 @@ void RefreshList() {
     SendMessageW(g_profiles, LB_RESETCONTENT, 0, 0);
     for (const auto& p : g_items) {
         std::wstring label = p.enabled ? L"[启用] " : L"[停用] ";
+        if (!p.parentId.empty()) label += L"  ↳ ";
         label += p.name;
         if (GetFileAttributesW(p.executable.c_str()) == INVALID_FILE_ATTRIBUTES) label += L"（程序不存在）";
         SendMessageW(g_profiles, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
@@ -271,7 +272,7 @@ std::vector<std::wstring> FindUninstallLocations(bool zstandardEdition) {
                 std::wstring install = ReadRegistryString(hive, full, L"InstallLocation", view);
                 if (install.empty()) continue;
                 while (!install.empty() && (install.back() == L'\\' || install.back() == L'/')) install.pop_back();
-                const std::wstring executable = install + L"\\7zFM.exe";
+                const std::wstring executable = install + L"\\7zG.exe";
                 if (PathFileExistsW(executable.c_str())) paths.push_back(executable);
             }
             RegCloseKey(root);
@@ -290,6 +291,57 @@ bool AddPreset(const std::wstring& id, const std::wstring& name, const std::wstr
     p.arguments = L"{selected}";
     p.itemTypes = types;
     g_items.push_back(std::move(p));
+    return true;
+}
+
+bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
+    const std::vector<std::wstring>& candidates, DWORD itemTypes,
+    bool& added, std::wstring& warnings) {
+    std::vector<std::wstring> valid;
+    for (const auto& candidate : candidates) {
+        if (candidate.empty() || !PathFileExistsW(candidate.c_str())) continue;
+        if (std::none_of(valid.begin(), valid.end(), [&](const std::wstring& v) { return _wcsicmp(v.c_str(), candidate.c_str()) == 0; }))
+            valid.push_back(candidate);
+    }
+    if (valid.size() > 1) {
+        warnings += name + L"：检测到多个安装位置，请使用手动选择明确指定版本。\n";
+        return false;
+    }
+    if (valid.empty()) return false;
+
+    const std::wstring& exe = valid.front();
+    const bool exists = std::any_of(g_items.begin(), g_items.end(), [&](const ToolProfile& p) {
+        return p.action == L"group" && _wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.name == name;
+    });
+    if (exists) return false;
+
+    ToolProfile group;
+    group.id = idPrefix + L"group-" + std::to_wstring(GetTickCount64());
+    group.name = name;
+    group.executable = exe;
+    group.action = L"group";
+    group.itemTypes = itemTypes;
+    g_items.push_back(group);
+
+    struct ActionPreset { const wchar_t* suffix; const wchar_t* title; const wchar_t* action; DWORD types; };
+    const ActionPreset actions[] = {
+        { L"add7z", L"添加到 .7z 压缩包", L"7z-add-7z", ProfileFiles | ProfileDirectories },
+        { L"addzip", L"添加到 .zip 压缩包", L"7z-add-zip", ProfileFiles | ProfileDirectories },
+        { L"extract-here", L"解压到此处", L"7z-extract-here", ProfileFiles },
+        { L"extract-folder", L"解压到“文件名”文件夹", L"7z-extract-folder", ProfileFiles },
+        { L"open", L"打开压缩包", L"7z-open", ProfileFiles }
+    };
+    for (const auto& action : actions) {
+        ToolProfile child;
+        child.id = group.id + L"-" + action.suffix;
+        child.parentId = group.id;
+        child.name = action.title;
+        child.executable = exe;
+        child.action = action.action;
+        child.itemTypes = action.types;
+        g_items.push_back(std::move(child));
+    }
+    added = true;
     return true;
 }
 
@@ -327,7 +379,7 @@ void QuickAdd() {
     };
     const auto registeredSevenZip = FindUninstallLocations(false);
     sevenZipPaths.insert(sevenZipPaths.end(), registeredSevenZip.begin(), registeredSevenZip.end());
-    AddSingleDetectedPreset(L"preset-7zip-", L"7-Zip 打开", sevenZipPaths, common, added, warnings);
+    AddSevenZipPreset(L"preset-7zip-", L"7-Zip", sevenZipPaths, common, added, warnings);
 
     std::vector<std::wstring> zsPaths = {
         EnvPath(L"ProgramFiles", L"\\7-Zip-ZS\\7zFM.exe"),
@@ -337,7 +389,7 @@ void QuickAdd() {
     };
     const auto registeredZs = FindUninstallLocations(true);
     zsPaths.insert(zsPaths.end(), registeredZs.begin(), registeredZs.end());
-    AddSingleDetectedPreset(L"preset-7zipzs-", L"7-Zip ZS 打开", zsPaths, common, added, warnings);
+    AddSevenZipPreset(L"preset-7zipzs-", L"7-Zip ZS", zsPaths, common, added, warnings);
 
     std::vector<std::wstring> lockHunterPaths = {
         EnvPath(L"ProgramFiles", L"\\LockHunter\\LockHunter64.exe"),
