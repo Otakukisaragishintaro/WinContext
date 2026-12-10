@@ -35,7 +35,7 @@ The package identity is intentionally retained to support upgrading the old Lock
 | LockHunter Portable | Open the selected file, folder, or drive in LockHunter |
 | Custom executable | Pass selected paths to any compatible command-line or GUI tool |
 
-The 7-Zip presets use each detected installation's own 7zG.exe and 7zFM.exe. When a user manually browses to `LockHunter.exe`, `LockHunter64.exe`, or `LockHunterPortable.exe`, the manager recognizes LockHunter (including portable copies) and pre-fills the menu title, `{selected}` argument, and file/folder/drive scope. Other custom programs continue to use user-defined argument templates.
+The 7-Zip presets use each detected installation's own 7zG.exe and 7zFM.exe. When a user manually browses to a LockHunter executable or selects its containing folder, the manager recognizes `LockHunter.exe`, `LockHunter64.exe`, or `LockHunterPortable.exe` (including portable copies) and pre-fills the menu title, `{selected}` argument, and file/folder/drive scope. Other custom programs continue to use user-defined argument templates.
 
 ## Target architecture
 
@@ -78,7 +78,7 @@ The historical v0.1.4 release is a LockHunter-only prototype and is not the curr
 - [x] Add safe argument expansion and Windows command-line quoting.
 - [x] Add initial 7-Zip, 7-Zip ZS, and LockHunter presets without bundling their binaries.
 - [x] Add automatic migration from the LockHunter-only prototype.
-- [x] Auto-configure LockHunter profiles when the user manually selects a known LockHunter executable, including portable copies.
+- [x] Auto-configure LockHunter profiles when the user manually selects a known LockHunter executable or its containing folder, including portable copies.
 - [ ] Add profile import/export.
 - [x] Add initial read-only inventory and reversible quarantine/restore for supported classic registry shell verbs and COM context-menu handlers.
 - [x] Manually verify package installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2.
