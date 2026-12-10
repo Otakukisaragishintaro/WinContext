@@ -1,6 +1,6 @@
 # Build and validation
 
-> WinContext is an open-source Windows x64 project. CI compiles the COM extension and GUI, runs native regression tests, validates the manifest, signs the MSIX with a per-build self-signed test certificate, and assembles the release ZIP. Explorer integration and registry behavior must still be validated on a real Windows 11 system; the current nested-group behavior has been manually confirmed by the project tester.
+> WinContext is source-available under WNCAL 1.0, a non-commercial attribution license. CI compiles the COM extension and GUI, runs native regression tests, validates the manifest, signs the MSIX with a per-build self-signed test certificate, and assembles the release ZIP. Explorer integration and registry behavior must still be validated on a real Windows 11 system.
 
 ## Toolchain
 
@@ -57,19 +57,23 @@ Multiple selection is explicit. Without list mode, WinContext launches the targe
 
 The first profile load migrates the old LockHunter executable path from `%LOCALAPPDATA%\LockHunterWin11Menu\config.ini` into a normal WinContext profile if no new profile file exists.
 
-## System menu manager
+## Legacy menu manager
 
-The system inventory scans common 64-bit HKCU/HKLM `Software\Classes` locations for:
+The development branch adds an **旧版右键菜单** page alongside **新版菜单配置** in the same manager window. The page scans known classic registration families under HKCU/HKLM `Software\Classes` in both 32-bit and 64-bit registry views:
 
-- Classic shell verbs under common file, folder, drive, desktop, and extension-specific registrations.
-- Classic `shellex\ContextMenuHandlers` registrations for common shell surfaces.
-- The default display value and registered command / handler identifier when available.
+- Common file, folder, folder-background, drive, desktop, and other supported `shell` verbs.
+- Extension-specific `.ext\shell` and `.ext\shellex\ContextMenuHandlers` registrations, plus the resolved file-type ProgID's corresponding registrations.
+- `SystemFileAssociations`, `Applications\<name>\shell`, and common context-specific COM handler roots.
 
-For supported entries, **移除所选项（可恢复）** first copies the complete registry subtree into a per-user backup key under `HKCU\Software\WinContext\RegistryBackups`, then removes only that context-specific registration key. It does not unregister the shared COM class or delete the target application. The journal is stored under `%LOCALAPPDATA%\WinContext\menu-journal.ini`. **恢复所选项** recreates the original key from the backup and refuses to overwrite a newer registration with the same name.
+The inventory shows registry hive/view, parent key, context, registration type, menu label, command or COM identifier, icon, ownership marker, and whether quarantine is allowed. Search and filters help narrow the list.
+
+For supported entries, **隔离所选项（可恢复）** copies the complete registry subtree into a per-user backup key under `HKCU\Software\WinContext\RegistryBackups`, then removes only that context-specific registration key. It does not unregister the shared COM class or delete the target application. The journal is stored under `%LOCALAPPDATA%\WinContext\menu-journal.ini`; **恢复所选项** recreates the original key from the backup and refuses to overwrite a newer registration with the same name.
+
+The page can also create classic Shell verbs under the current user's HKCU for files, folders, folder background, and drives. It accepts `{selected}` (one selected item) and `{selected_list}` (Explorer's selected-item list) in the command-line template. It uses the selected executable directly and does not invoke cmd.exe or PowerShell.
 
 HKCU changes normally work without elevation. HKLM changes require reopening WinContext as administrator. If backup creation fails, the menu entry is not removed. If a registry operation fails, the snapshot is retained.
 
-This inventory is intentionally not advertised as complete. Packaged application extensions, every modern Windows 11 menu provider, and arbitrary third-party registration schemes may not appear. Unsupported or unrecognized entries must remain untouched. Removal is reversible quarantine, not permanent deletion.
+This is a broad inventory of known classic registry registration models, not a guarantee that every menu visible in Windows can be enumerated. Packaged application extensions, Windows 11's modern first-layer menu, private/nonstandard COM providers, and built-in shell UI may not have a classic verb key. Unsupported or ambiguous entries remain read-only. Removal is reversible quarantine, not permanent deletion.
 
 ## Uninstall
 
