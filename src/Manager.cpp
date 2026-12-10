@@ -1048,7 +1048,7 @@ LRESULT CALLBACK AboutProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         add(L"STATIC", (std::wstring(L"版本：") + kWinContextVersion).c_str(),
             SS_LEFT, 24, 58, 360, 24, 0);
         add(L"STATIC", L"Windows 11 右键菜单扩展管理器", SS_LEFT, 24, 88, 360, 24, 0);
-        add(L"STATIC", L"开源许可证：MIT License", SS_LEFT, 24, 118, 360, 24, 0);
+        add(L"STATIC", L"源码许可：WNCAL 1.0（非商业署名）", SS_LEFT, 24, 118, 360, 24, 0);
         add(L"STATIC", L"GitHub：", SS_LEFT, 24, 154, 70, 24, 0);
         add(L"STATIC", kWinContextRepository, SS_LEFT | SS_NOPREFIX,
             92, 154, 330, 24, 0);
