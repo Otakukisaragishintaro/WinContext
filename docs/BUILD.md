@@ -1,6 +1,6 @@
 # Build and validation
 
-> This is an implementation-stage test build. Windows x64 CI compiles the COM extension and GUI, packages and signs the MSIX, and runs native regression tests. Real Windows 11 Explorer integration, package upgrade, and registry behavior still require manual validation on supported Windows 11 systems.
+> WinContext is an open-source Windows x64 project. CI compiles the COM extension and GUI, runs native regression tests, validates the manifest, signs the MSIX with a per-build self-signed test certificate, and assembles the release ZIP. Explorer integration and registry behavior must still be validated on a real Windows 11 system; the current nested-group behavior has been manually confirmed by the project tester.
 
 ## Toolchain
 
@@ -29,10 +29,10 @@ Do not distribute the generated private PFX file. The local build script creates
 
 ## Install a CI test package
 
-1. Download the `WinContext-Windows-x64` artifact from a successful GitHub Actions run or a test release when one is published.
+1. Download the current `WinContext-Windows-x64.zip` asset from [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases).
 2. Extract the entire ZIP to a permanent folder.
 3. Double-click `WinContextManager.exe`.
-4. Use **一键检测常用软件** to detect known 7-Zip, 7-Zip ZS, and LockHunter install locations, or add an executable manually.
+4. Use **一键配置常用软件** to detect known 7-Zip, 7-Zip ZS, and LockHunter install locations, or add an executable manually.
 5. Click **保存修改** for a new or edited profile.
 6. Click **安装 / 更新扩展** and approve the Windows UAC prompt.
 7. Restart File Explorer if the menu does not refresh.
@@ -45,7 +45,7 @@ Profiles are stored per user at:
 
     %LOCALAPPDATA%\WinContext\profiles.ini
 
-The manager currently supports up to 64 profiles. Argument tokens:
+The manager currently supports up to 64 profiles. Group containers can be nested to a maximum of eight logical levels. Parent selection excludes the group itself and its descendants, and persistence rejects invalid or cyclic parent relationships. Explorer flyouts remain one level: nested leaf actions are flattened with a `Parent / Child / Action` path prefix. Argument tokens:
 
 - `{selected}` — one selected item's absolute path.
 - `{selected_list}` — all selected paths, individually Windows-quoted.
@@ -106,3 +106,16 @@ Do not mark the project stable until these are tested on real Windows 11 systems
 | Uninstall | Extension is removed while profiles and registry backups remain |
 
 CI success proves compilation, package assembly and automated regression tests only. It does not prove Explorer runtime behavior on every Windows build or third-party shell extension.
+
+
+## Project metadata and About dialog
+
+The native manager's **关于** window displays the product name, application version, MIT license, and canonical repository URL. The **打开 GitHub 仓库** button opens:
+
+    https://github.com/Otakukisaragishintaro/WinContext
+
+Keep the displayed version in `src/Manager.cpp` synchronized with `Package/AppxManifest.xml` and the release tag whenever a release is prepared.
+
+## Release contents
+
+The Windows x64 ZIP includes the manager, sparse MSIX, public test certificate, install/uninstall scripts, MIT license, English README, Chinese README, and changelog. Never include a private PFX or third-party application binaries.
