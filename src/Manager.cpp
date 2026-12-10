@@ -413,7 +413,7 @@ bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
         child.id = group.id + L"-" + action.suffix;
         child.parentId = group.id;
         child.name = action.title;
-        child.executable = exe;
+        child.executable = GetSevenZipActionExecutable(exe, action.action);
         child.action = action.action;
         child.itemTypes = action.types;
         child.fileExtensions = action.extensions;
