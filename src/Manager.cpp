@@ -6,6 +6,10 @@
 #include <shlwapi.h>
 #include <string>
 #include <vector>
+#include <algorithm>
+#include <cwctype>
+#include "Config.h"
+#include "MenuManager.h"
 
 #pragma comment(lib, "comctl32.lib")
 #pragma comment(lib, "ole32.lib")
@@ -13,98 +17,269 @@
 #pragma comment(lib, "shlwapi.lib")
 
 namespace {
-constexpr int IDC_PATH = 1001;
-constexpr int IDC_BROWSE = 1002;
-constexpr int IDC_INSTALL = 1003;
-constexpr int IDC_UNINSTALL = 1004;
-constexpr int IDC_STATUS = 1005;
-HWND g_window{}, g_path{}, g_status{}, g_install{}, g_uninstall{};
-std::wstring g_root;
+enum : int {
+    IDC_PROFILES = 1001, IDC_NAME = 1002, IDC_EXE = 1003, IDC_ARGS = 1004,
+    IDC_BROWSE = 1005, IDC_ADD = 1006, IDC_SAVE = 1007, IDC_DELETE = 1008,
+    IDC_TOGGLE = 1009, IDC_QUICK = 1010, IDC_SCAN = 1011, IDC_FILES = 1012,
+    IDC_FOLDERS = 1013, IDC_DRIVES = 1014, IDC_LISTMODE = 1015, IDC_STATUS = 1016, IDC_INSTALL = 1017, IDC_UNINSTALL = 1018, IDC_EXTENSIONS = 1019
+};
+HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
+HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{};
+HWND g_title{}, g_labelProfiles{}, g_labelName{}, g_labelExe{}, g_labelArgs{}, g_labelScope{}, g_labelExtensions{};
+std::vector<ToolProfile> g_items;
+int g_selected = -1;
+bool g_loading = false;
 
-std::wstring QuoteArg(const std::wstring& value) {
-    std::wstring out = L"\"";
-    size_t slashes = 0;
-    for (wchar_t ch : value) {
-        if (ch == L'\\') { ++slashes; continue; }
-        if (ch == L'"') {
-            out.append(slashes * 2 + 1, L'\\');
-            out += L'"';
-            slashes = 0;
-            continue;
-        }
-        out.append(slashes, L'\\');
-        slashes = 0;
-        out += ch;
+void Status(const std::wstring& text);
+
+std::wstring GetManagerFolder() {
+    wchar_t path[32768]{};
+    DWORD n = GetModuleFileNameW(nullptr, path, _countof(path));
+    if (!n || n >= _countof(path)) return L".";
+    std::wstring value(path, n);
+    const size_t slash = value.find_last_of(L"\\/");
+    return slash == std::wstring::npos ? L"." : value.substr(0, slash);
+}
+
+bool RunPackageScript(const wchar_t* script) {
+    const std::wstring folder = GetManagerFolder();
+    const std::wstring fullPath = folder + L"\\" + script;
+    if (!PathFileExistsW(fullPath.c_str())) {
+        MessageBoxW(g_window, (L"找不到安装脚本：\n" + fullPath).c_str(), L"文件缺失", MB_ICONERROR);
+        return false;
     }
-    out.append(slashes * 2, L'\\');
-    out += L'"';
-    return out;
-}
-
-std::wstring GetExeFolder() {
-    std::vector<wchar_t> buffer(32768);
-    DWORD n = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-    if (!n || n >= buffer.size()) return L".";
-    std::wstring path(buffer.data(), n);
-    const auto pos = path.find_last_of(L"\\/");
-    return pos == std::wstring::npos ? L"." : path.substr(0, pos);
-}
-
-std::wstring GetSavedPath() {
-    wchar_t local[MAX_PATH]{};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return {};
-    std::wstring ini = std::wstring(local) + L"\\LockHunterWin11Menu\\config.ini";
-    wchar_t value[32768]{};
-    GetPrivateProfileStringW(L"LockHunter", L"ExePath", L"", value, 32768, ini.c_str());
-    return value;
-}
-
-bool IsInstalled() {
-    SECURITY_ATTRIBUTES sa{ sizeof(sa), nullptr, TRUE };
-    HANDLE readPipe{}, writePipe{};
-    if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) return false;
-    SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
-    std::wstring command = L"powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"if (Get-AppxPackage -Name 'Local.LockHunter.Win11ContextMenu') { 'YES' } else { 'NO' }\"";
-    STARTUPINFOW si{}; si.cb = sizeof(si); si.dwFlags = STARTF_USESHOWWINDOW | STARTF_USESTDHANDLES;
-    si.wShowWindow = SW_HIDE; si.hStdOutput = writePipe; si.hStdError = writePipe; si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    PROCESS_INFORMATION pi{};
-    BOOL ok = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
-    CloseHandle(writePipe);
-    if (!ok) { CloseHandle(readPipe); return false; }
-    std::string output;
-    char chunk[128]; DWORD got{};
-    while (ReadFile(readPipe, chunk, sizeof(chunk), &got, nullptr) && got) output.append(chunk, got);
-    CloseHandle(readPipe);
-    WaitForSingleObject(pi.hProcess, 5000);
-    CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
-    return output.find("YES") != std::string::npos;
-}
-
-void RefreshStatus() {
-    const bool installed = IsInstalled();
-    SetWindowTextW(g_status, installed ? L"状态：已安装" : L"状态：尚未安装");
-    EnableWindow(g_uninstall, installed);
-    EnableWindow(g_install, TRUE);
-    if (installed) {
-        const auto saved = GetSavedPath();
-        if (!saved.empty()) SetWindowTextW(g_path, saved.c_str());
+    std::wstring params = L"-NoProfile -ExecutionPolicy Bypass -File " + QuoteWindowsArgument(fullPath);
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = L"runas";
+    info.lpFile = L"powershell.exe";
+    info.lpParameters = params.c_str();
+    info.lpDirectory = folder.c_str();
+    info.nShow = SW_HIDE;
+    if (!ShellExecuteExW(&info)) {
+        if (GetLastError() != ERROR_CANCELLED)
+            MessageBoxW(g_window, L"无法启动安装操作。", L"启动失败", MB_ICONERROR);
+        return false;
     }
+    Status(L"正在执行安装操作，请稍候……");
+    WaitForSingleObject(info.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(info.hProcess, &code);
+    CloseHandle(info.hProcess);
+    if (code == 0) {
+        Status(L"扩展安装操作完成。必要时重新启动资源管理器。");
+        return true;
+    }
+    Status(L"安装操作未成功完成，请检查 Windows 应用部署日志。");
+    return false;
 }
 
-void Browse() {
+HWND Control(DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
+    int x, int y, int w, int h, int id) {
+    HWND control = CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style,
+        x, y, w, h, g_window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+        GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+    return control;
+}
+
+void LayoutMainWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(g_profiles)) return;
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    const UINT dpi = GetDpiForWindow(hwnd);
+    const auto s = [dpi](int value) { return MulDiv(value, static_cast<int>(dpi ? dpi : 96), 96); };
+    const int width = MulDiv(client.right, 96, static_cast<int>(dpi ? dpi : 96));
+    const int height = MulDiv(client.bottom, 96, static_cast<int>(dpi ? dpi : 96));
+    const int margin = 20;
+    const int leftWidth = 310;
+    const int rightX = 354;
+    const int rightWidth = (std::max)(480, width - rightX - margin);
+    const int listHeight = (std::max)(220, height - 190);
+    auto move = [&](HWND control, int x, int y, int w, int h) {
+        if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    move(g_title, margin, 14, width - margin * 2, 28);
+    move(g_labelProfiles, margin, 50, leftWidth, 22);
+    move(g_profiles, margin, 76, leftWidth, listHeight);
+    move(g_labelName, rightX, 50, rightWidth, 22);
+    move(g_name, rightX, 76, rightWidth, 28);
+    move(g_labelExe, rightX, 116, rightWidth, 22);
+    move(g_exe, rightX, 142, rightWidth - 94, 28);
+    move(GetDlgItem(hwnd, IDC_BROWSE), rightX + rightWidth - 84, 142, 84, 28);
+    move(g_labelArgs, rightX, 184, rightWidth, 34);
+    move(g_args, rightX, 220, rightWidth, 54);
+    move(g_labelScope, rightX, 286, rightWidth, 22);
+    move(g_files, rightX, 312, 70, 26);
+    move(g_folders, rightX + 86, 312, 90, 26);
+    move(g_drives, rightX + 192, 312, 70, 26);
+    move(g_labelExtensions, rightX, 350, rightWidth, 34);
+    move(g_extensions, rightX, 386, rightWidth, 28);
+    move(g_listMode, rightX, 424, rightWidth, 26);
+    move(GetDlgItem(hwnd, IDC_TOGGLE), rightX, 466, 112, 34);
+    move(GetDlgItem(hwnd, IDC_QUICK), rightX + 126, 466, 154, 34);
+    move(GetDlgItem(hwnd, IDC_SCAN), rightX + 294, 466, 170, 34);
+    move(GetDlgItem(hwnd, IDC_INSTALL), rightX, 510, 154, 34);
+    move(GetDlgItem(hwnd, IDC_UNINSTALL), rightX + 166, 510, 116, 34);
+    const int bottomY = height - 58;
+    move(GetDlgItem(hwnd, IDC_ADD), margin, bottomY, 82, 34);
+    move(GetDlgItem(hwnd, IDC_SAVE), margin + 90, bottomY, 100, 34);
+    move(GetDlgItem(hwnd, IDC_DELETE), margin + 198, bottomY, 102, 34);
+    move(g_status, margin, height - 28, width - margin * 2, 22);
+}
+
+void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
+
+void RefreshList() {
+    SendMessageW(g_profiles, LB_RESETCONTENT, 0, 0);
+    for (const auto& p : g_items) {
+        std::wstring label = p.enabled ? L"[启用] " : L"[停用] ";
+        if (!p.parentId.empty()) label += L"  ↳ ";
+        label += p.name;
+        if (GetFileAttributesW(p.executable.c_str()) == INVALID_FILE_ATTRIBUTES) label += L"（程序不存在）";
+        SendMessageW(g_profiles, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+    }
+    if (!g_items.empty()) {
+        if (g_selected < 0) g_selected = 0;
+        if (g_selected >= static_cast<int>(g_items.size())) g_selected = static_cast<int>(g_items.size()) - 1;
+        SendMessageW(g_profiles, LB_SETCURSEL, g_selected, 0);
+    } else g_selected = -1;
+}
+
+std::wstring BuiltinActionDescription(const ToolProfile& p) {
+    if (p.action == L"group") return L"分组容器：不直接启动程序，子菜单由下方配置项组成。";
+    if (p.action == L"7z-add-dialog") return L"自动生成：7zG.exe a -ad …（打开添加到压缩包对话框）";
+    if (p.action == L"7z-add-7z") return L"自动生成：7z.exe a -t7z …（直接创建 7z 压缩包）";
+    if (p.action == L"7z-add-zip") return L"自动生成：7z.exe a -tzip …（直接创建 ZIP 压缩包）";
+    if (p.action == L"7z-extract-dialog") return L"自动生成：7zG.exe x -ad …（打开解压对话框）";
+    if (p.action == L"7z-extract-here") return L"自动生成：7z.exe x …（解压到当前目录）";
+    if (p.action == L"7z-extract-folder") return L"自动生成：7z.exe x -o…（解压到同名文件夹）";
+    if (p.action == L"7z-test") return L"自动生成：7z.exe t …（测试压缩包）";
+    if (p.action == L"7z-open") return L"自动生成：7zFM.exe <压缩包路径>（在文件管理器中打开）";
+    return {};
+}
+
+bool IsBuiltinProfile(const ToolProfile& p) {
+    return p.action == L"group" || p.action.rfind(L"7z-", 0) == 0;
+}
+
+void ShowSelected() {
+    if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
+    const auto& p = g_items[g_selected];
+    g_loading = true;
+    SetWindowTextW(g_name, p.name.c_str());
+    SetWindowTextW(g_exe, p.executable.c_str());
+    const bool builtin = IsBuiltinProfile(p);
+    const std::wstring actionDescription = BuiltinActionDescription(p);
+    SetWindowTextW(g_args, builtin ? actionDescription.c_str() : p.arguments.c_str());
+    EnableWindow(g_args, builtin ? FALSE : TRUE);
+    EnableWindow(g_listMode, builtin ? FALSE : TRUE);
+    SetWindowTextW(g_extensions, p.fileExtensions.c_str());
+    SendMessageW(g_files, BM_SETCHECK, (p.itemTypes & ProfileFiles) ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_folders, BM_SETCHECK, (p.itemTypes & ProfileDirectories) ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_drives, BM_SETCHECK, (p.itemTypes & ProfileDrives) ? BST_CHECKED : BST_UNCHECKED, 0);
+    SendMessageW(g_listMode, BM_SETCHECK, p.passSelectionAsList ? BST_CHECKED : BST_UNCHECKED, 0);
+    g_loading = false;
+}
+
+bool ReadFields(ToolProfile& p) {
+    wchar_t name[512]{}, exe[32768]{}, args[8192]{}, extensions[4096]{};
+    GetWindowTextW(g_name, name, _countof(name));
+    GetWindowTextW(g_exe, exe, _countof(exe));
+    if (!IsBuiltinProfile(p)) GetWindowTextW(g_args, args, _countof(args));
+    GetWindowTextW(g_extensions, extensions, _countof(extensions));
+    p.name = name; p.executable = exe;
+    if (!IsBuiltinProfile(p)) p.arguments = args;
+    p.fileExtensions = extensions;
+    p.itemTypes = 0;
+    if (SendMessageW(g_files, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileFiles;
+    if (SendMessageW(g_folders, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileDirectories;
+    if (SendMessageW(g_drives, BM_GETCHECK, 0, 0) == BST_CHECKED) p.itemTypes |= ProfileDrives;
+    p.passSelectionAsList = SendMessageW(g_listMode, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    if (p.name.empty() || p.executable.empty() || p.itemTypes == 0) {
+        MessageBoxW(g_window, L"请填写菜单名称、程序路径，并至少选择一种生效范围。", L"信息不完整", MB_ICONWARNING);
+        return false;
+    }
+    if (!PathFileExistsW(p.executable.c_str())) {
+        MessageBoxW(g_window, L"所选程序不存在，请检查 EXE 路径。", L"程序路径无效", MB_ICONWARNING);
+        return false;
+    }
+    if (p.arguments.find(L"\n") != std::wstring::npos || p.arguments.find(L"\r") != std::wstring::npos) {
+        MessageBoxW(g_window, L"参数模板不能包含换行符。", L"参数无效", MB_ICONWARNING);
+        return false;
+    }
+    if (p.passSelectionAsList && p.arguments.find(L"{selected_list}") == std::wstring::npos) {
+        MessageBoxW(g_window, L"启用多选列表模式时，参数模板必须包含 {selected_list}。", L"多选参数未配置", MB_ICONWARNING);
+        return false;
+    }
+    return true;
+}
+
+bool Persist() {
+    if (!SaveProfiles(g_items)) {
+        MessageBoxW(g_window, L"保存配置失败。请检查用户配置目录是否可写。", L"保存失败", MB_ICONERROR);
+        Status(L"保存失败");
+        return false;
+    }
+    RefreshList();
+    Status(L"配置已保存。若资源管理器菜单未更新，请重新打开文件夹或重启资源管理器。");
+    return true;
+}
+
+void AddProfile() {
+    ToolProfile p;
+    p.id = L"custom-" + std::to_wstring(GetTickCount64());
+    p.name = L"新菜单项";
+    p.arguments = L"{selected}";
+    p.itemTypes = ProfileFiles | ProfileDirectories;
+    g_items.push_back(p);
+    g_selected = static_cast<int>(g_items.size()) - 1;
+    RefreshList();
+    ShowSelected();
+    SetFocus(g_name);
+    SendMessageW(g_name, EM_SETSEL, 0, -1);
+}
+
+void SaveSelected() {
+    if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) { AddProfile(); return; }
+    ToolProfile updated = g_items[g_selected];
+    if (!ReadFields(updated)) return;
+    g_items[g_selected] = std::move(updated);
+    Persist();
+}
+
+void DeleteSelected() {
+    if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
+    const std::wstring prompt = L"确定删除 WinContext 配置项“" + g_items[g_selected].name +
+        L"”吗？\n\n这只会删除 WinContext 保存的配置，不会卸载或删除目标软件。";
+    if (MessageBoxW(g_window, prompt.c_str(), L"删除菜单配置", MB_YESNO | MB_ICONQUESTION) != IDYES) return;
+    g_items.erase(g_items.begin() + g_selected);
+    --g_selected;
+    Persist();
+    ShowSelected();
+}
+
+void ToggleSelected() {
+    if (g_selected < 0 || g_selected >= static_cast<int>(g_items.size())) return;
+    g_items[g_selected].enabled = !g_items[g_selected].enabled;
+    Persist();
+    ShowSelected();
+}
+
+void BrowseExecutable() {
     IFileOpenDialog* dialog = nullptr;
-    HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog));
-    if (FAILED(hr)) return;
-    COMDLG_FILTERSPEC filters[] = { { L"LockHunter executable", L"LockHunter64.exe" }, { L"Executable files", L"*.exe" } };
-    dialog->SetFileTypes(2, filters);
-    dialog->SetTitle(L"选择 LockHunter64.exe");
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) return;
+    COMDLG_FILTERSPEC filter{ L"应用程序 (*.exe)", L"*.exe" };
+    dialog->SetFileTypes(1, &filter);
+    dialog->SetTitle(L"选择要添加到右键菜单的程序");
     dialog->SetOptions(FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST);
     if (SUCCEEDED(dialog->Show(g_window))) {
         IShellItem* item = nullptr;
         if (SUCCEEDED(dialog->GetResult(&item))) {
             PWSTR path = nullptr;
             if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-                SetWindowTextW(g_path, path);
+                SetWindowTextW(g_exe, path);
                 CoTaskMemFree(path);
             }
             item->Release();
@@ -113,81 +288,458 @@ void Browse() {
     dialog->Release();
 }
 
-bool RunElevatedScript(const std::wstring& script, const std::wstring& extraArgs) {
-    const std::wstring scriptPath = g_root + L"\\" + script;
-    if (!PathFileExistsW(scriptPath.c_str())) {
-        MessageBoxW(g_window, (L"找不到安装文件：\n" + scriptPath + L"\n\n请将管理器与安装文件放在同一个文件夹中。").c_str(), L"文件缺失", MB_ICONERROR);
-        return false;
+std::wstring EnvPath(const wchar_t* variable, const wchar_t* suffix) {
+    wchar_t root[32768]{};
+    DWORD n = GetEnvironmentVariableW(variable, root, _countof(root));
+    if (!n || n >= _countof(root)) return {};
+    return std::wstring(root) + suffix;
+}
+
+bool ContainsInsensitive(std::wstring value, const std::wstring& needle) {
+    std::transform(value.begin(), value.end(), value.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    std::wstring target = needle;
+    std::transform(target.begin(), target.end(), target.begin(), [](wchar_t ch) { return static_cast<wchar_t>(std::towlower(ch)); });
+    return value.find(target) != std::wstring::npos;
+}
+
+std::wstring ReadRegistryString(HKEY hive, const std::wstring& keyPath, const wchar_t* valueName, REGSAM view) {
+    HKEY key{};
+    if (RegOpenKeyExW(hive, keyPath.c_str(), 0, KEY_READ | view, &key) != ERROR_SUCCESS) return {};
+    wchar_t buffer[4096]{};
+    DWORD bytes = sizeof(buffer);
+    DWORD type = 0;
+    const LONG result = RegQueryValueExW(key, valueName, nullptr, &type, reinterpret_cast<BYTE*>(buffer), &bytes);
+    RegCloseKey(key);
+    if (result != ERROR_SUCCESS || (type != REG_SZ && type != REG_EXPAND_SZ)) return {};
+    if (type == REG_EXPAND_SZ) {
+        wchar_t expanded[4096]{};
+        if (ExpandEnvironmentStringsW(buffer, expanded, _countof(expanded)) > 0) return expanded;
     }
-    std::wstring params = L"-NoProfile -ExecutionPolicy Bypass -File " + QuoteArg(scriptPath) + extraArgs;
-    SHELLEXECUTEINFOW sei{}; sei.cbSize = sizeof(sei); sei.fMask = SEE_MASK_NOCLOSEPROCESS;
-    sei.lpVerb = L"runas"; sei.lpFile = L"powershell.exe"; sei.lpParameters = params.c_str();
-    sei.lpDirectory = g_root.c_str(); sei.nShow = SW_HIDE;
-    if (!ShellExecuteExW(&sei)) {
-        if (GetLastError() != ERROR_CANCELLED)
-            MessageBoxW(g_window, L"无法启动安装操作。请检查 Windows PowerShell 是否可用。", L"启动失败", MB_ICONERROR);
-        return false;
-    }
-    SetWindowTextW(g_status, L"状态：正在执行，请稍候……");
-    EnableWindow(g_install, FALSE); EnableWindow(g_uninstall, FALSE);
-    MSG msg{};
-    DWORD wait = WAIT_TIMEOUT;
-    while (wait == WAIT_TIMEOUT) {
-        wait = WaitForSingleObject(sei.hProcess, 100);
-        while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
-            TranslateMessage(&msg); DispatchMessageW(&msg);
+    return buffer;
+}
+
+std::vector<std::wstring> FindUninstallLocations(bool zstandardEdition) {
+    std::vector<std::wstring> paths;
+    const wchar_t* uninstallRoot = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
+    const REGSAM views[] = { KEY_WOW64_64KEY, KEY_WOW64_32KEY };
+    const HKEY hives[] = { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER };
+    for (HKEY hive : hives) {
+        for (REGSAM view : views) {
+            HKEY root{};
+            if (RegOpenKeyExW(hive, uninstallRoot, 0, KEY_READ | view, &root) != ERROR_SUCCESS) continue;
+            for (DWORD i = 0; i < 4096; ++i) {
+                wchar_t subkey[512]{};
+                DWORD length = _countof(subkey);
+                const LONG result = RegEnumKeyExW(root, i, subkey, &length, nullptr, nullptr, nullptr, nullptr);
+                if (result == ERROR_NO_MORE_ITEMS) break;
+                if (result != ERROR_SUCCESS) continue;
+                const std::wstring full = std::wstring(uninstallRoot) + L"\\" + subkey;
+                const std::wstring display = ReadRegistryString(hive, full, L"DisplayName", view);
+                if (zstandardEdition) {
+                    if (!ContainsInsensitive(display, L"7-zip zs")) continue;
+                } else {
+                    if (!ContainsInsensitive(display, L"7-zip") || ContainsInsensitive(display, L"7-zip zs")) continue;
+                }
+                std::wstring install = ReadRegistryString(hive, full, L"InstallLocation", view);
+                if (install.empty()) continue;
+                while (!install.empty() && (install.back() == L'\\' || install.back() == L'/')) install.pop_back();
+                const std::wstring executable = install + L"\\7zG.exe";
+                if (PathFileExistsW(executable.c_str())) paths.push_back(executable);
+            }
+            RegCloseKey(root);
         }
     }
-    DWORD exitCode = 1; GetExitCodeProcess(sei.hProcess, &exitCode); CloseHandle(sei.hProcess);
-    RefreshStatus();
-    if (exitCode == 0) {
-        MessageBoxW(g_window, L"操作已完成。\n\n如果资源管理器菜单没有立即更新，请重启文件资源管理器。", L"完成", MB_ICONINFORMATION);
-        return true;
+    return paths;
+}
+
+bool AddPreset(const std::wstring& id, const std::wstring& name, const std::wstring& exe, DWORD types) {
+    if (exe.empty() || !PathFileExistsW(exe.c_str())) return false;
+    for (const auto& p : g_items) {
+        if (_wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.name == name) return false;
     }
-    MessageBoxW(g_window, L"操作未能成功完成，或已取消 UAC 授权。\n\n请确认 ZIP 文件已完整解压，并重试。", L"操作未完成", MB_ICONWARNING);
+    ToolProfile p;
+    p.id = id; p.name = name; p.executable = exe;
+    p.arguments = L"{selected}";
+    p.itemTypes = types;
+    g_items.push_back(std::move(p));
+    return true;
+}
+
+bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
+    const std::vector<std::wstring>& candidates, DWORD itemTypes,
+    bool& added, std::wstring& warnings) {
+    std::vector<std::wstring> valid;
+    for (const auto& candidate : candidates) {
+        if (candidate.empty() || !PathFileExistsW(candidate.c_str())) continue;
+        if (std::none_of(valid.begin(), valid.end(), [&](const std::wstring& v) { return _wcsicmp(v.c_str(), candidate.c_str()) == 0; }))
+            valid.push_back(candidate);
+    }
+    if (valid.size() > 1) {
+        warnings += name + L"：检测到多个安装位置，请使用手动选择明确指定版本。\n";
+        return false;
+    }
+    if (valid.empty()) return false;
+
+    const std::wstring& exe = valid.front();
+    const bool exists = std::any_of(g_items.begin(), g_items.end(), [&](const ToolProfile& p) {
+        return p.action == L"group" && _wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.name == name;
+    });
+    if (exists) return false;
+
+    ToolProfile group;
+    group.id = idPrefix + L"group-" + std::to_wstring(GetTickCount64());
+    group.name = name;
+    group.executable = exe;
+    group.action = L"group";
+    group.itemTypes = itemTypes;
+    g_items.push_back(group);
+
+    struct ActionPreset { const wchar_t* suffix; const wchar_t* title; const wchar_t* action; DWORD types; const wchar_t* extensions; };
+    const wchar_t* standardArchives = L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001";
+    const wchar_t* zsArchives = L".7z;.zip;.rar;.tar;.gz;.bz2;.xz;.wim;.iso;.cab;.arj;.z;.lz;.lzma;.lzh;.chm;.rpm;.deb;.vhd;.vhdx;.001;.zst;.tzst";
+    const wchar_t* archiveExtensions = (name == L"7-Zip ZS") ? zsArchives : standardArchives;
+    const ActionPreset actions[] = {
+        { L"add-dialog", L"添加到压缩包…", L"7z-add-dialog", ProfileFiles | ProfileDirectories, L"" },
+        { L"add7z", L"添加到“文件名.7z”", L"7z-add-7z", ProfileFiles | ProfileDirectories, L"" },
+        { L"addzip", L"压缩为“文件名.zip”", L"7z-add-zip", ProfileFiles | ProfileDirectories, L"" },
+        { L"extract-dialog", L"解压文件…", L"7z-extract-dialog", ProfileFiles, archiveExtensions },
+        { L"extract-here", L"解压到此处", L"7z-extract-here", ProfileFiles, archiveExtensions },
+        { L"extract-folder", L"解压到“文件名”文件夹", L"7z-extract-folder", ProfileFiles, archiveExtensions },
+        { L"test", L"测试压缩包", L"7z-test", ProfileFiles, archiveExtensions },
+        { L"open", L"打开压缩包", L"7z-open", ProfileFiles, archiveExtensions }
+    };
+    for (const auto& action : actions) {
+        ToolProfile child;
+        child.id = group.id + L"-" + action.suffix;
+        child.parentId = group.id;
+        child.name = action.title;
+        child.executable = GetSevenZipActionExecutable(exe, action.action);
+        child.action = action.action;
+        child.itemTypes = action.types;
+        child.fileExtensions = action.extensions;
+        g_items.push_back(std::move(child));
+    }
+    added = true;
+    return true;
+}
+
+bool AddSingleDetectedPreset(const std::wstring& idPrefix, const std::wstring& name,
+    const std::vector<std::wstring>& candidates, DWORD itemTypes,
+    bool& added, std::wstring& warnings) {
+    std::vector<std::wstring> valid;
+    for (const auto& candidate : candidates) {
+        if (candidate.empty() || !PathFileExistsW(candidate.c_str())) continue;
+        const bool duplicate = std::any_of(valid.begin(), valid.end(),
+            [&](const std::wstring& current) { return _wcsicmp(current.c_str(), candidate.c_str()) == 0; });
+        if (!duplicate) valid.push_back(candidate);
+    }
+    if (valid.size() > 1) {
+        warnings += name + L"：检测到多个安装位置，请使用手动浏览选择要使用的版本。\n";
+        return false;
+    }
+    if (valid.size() == 1) {
+        const bool result = AddPreset(idPrefix + std::to_wstring(GetTickCount64()), name, valid.front(), itemTypes);
+        added |= result;
+        return result;
+    }
     return false;
 }
 
-void Install() {
-    wchar_t path[32768]{}; GetWindowTextW(g_path, path, 32768);
-    std::wstring selected(path);
-    if (selected.empty() || !PathFileExistsW(selected.c_str()) || _wcsicmp(PathFindFileNameW(selected.data()), L"LockHunter64.exe") != 0) {
-        MessageBoxW(g_window, L"请先选择有效的 LockHunter64.exe 文件。", L"需要选择程序路径", MB_ICONWARNING);
+void QuickAdd() {
+    const auto originalItems = g_items;
+    // Remove only the exact legacy one-click 7-Zip launcher profiles created by
+    // the previous WinContext preset; leave user-created profiles untouched.
+    g_items.erase(std::remove_if(g_items.begin(), g_items.end(), [](const ToolProfile& p) {
+        const bool old7z = p.id.rfind(L"preset-7zip-", 0) == 0 && p.name == L"7-Zip 打开";
+        const bool oldZs = p.id.rfind(L"preset-7zipzs-", 0) == 0 && p.name == L"7-Zip ZS 打开";
+        return old7z || oldZs;
+    }), g_items.end());
+    const size_t originalCount = g_items.size();
+    bool added = false;
+    const DWORD common = ProfileFiles | ProfileDirectories;
+    std::wstring warnings;
+
+    std::vector<std::wstring> sevenZipPaths = {
+        EnvPath(L"ProgramFiles", L"\\7-Zip\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip\\7zG.exe")
+    };
+    const auto registeredSevenZip = FindUninstallLocations(false);
+    sevenZipPaths.insert(sevenZipPaths.end(), registeredSevenZip.begin(), registeredSevenZip.end());
+    AddSevenZipPreset(L"preset-7zip-", L"7-Zip", sevenZipPaths, common, added, warnings);
+
+    std::vector<std::wstring> zsPaths = {
+        EnvPath(L"ProgramFiles", L"\\7-Zip-ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles", L"\\7-Zip ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip-ZS\\7zG.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\7-Zip ZS\\7zG.exe")
+    };
+    const auto registeredZs = FindUninstallLocations(true);
+    zsPaths.insert(zsPaths.end(), registeredZs.begin(), registeredZs.end());
+    AddSevenZipPreset(L"preset-7zipzs-", L"7-Zip ZS", zsPaths, common, added, warnings);
+
+    std::vector<std::wstring> lockHunterPaths = {
+        EnvPath(L"ProgramFiles", L"\\LockHunter\\LockHunter64.exe"),
+        EnvPath(L"ProgramFiles(x86)", L"\\LockHunter\\LockHunter64.exe")
+    };
+    AddSingleDetectedPreset(L"preset-lockhunter-", L"使用 LockHunter 检查占用",
+        lockHunterPaths, common | ProfileDrives, added, warnings);
+
+    if (added) {
+        std::wstring summary = L"即将添加以下右键菜单配置：\n\n";
+        for (size_t i = originalCount; i < g_items.size(); ++i) {
+            const auto& p = g_items[i];
+            std::wstring scope;
+            if (p.itemTypes & ProfileFiles) scope += L"文件 ";
+            if (p.itemTypes & ProfileDirectories) scope += L"文件夹 ";
+            if (p.itemTypes & ProfileDrives) scope += L"磁盘 ";
+            const std::wstring parameterInfo = IsBuiltinProfile(p)
+                ? BuiltinActionDescription(p) : (L"参数：" + p.arguments);
+            summary += p.name + L"\n" + p.executable + L"\n" + parameterInfo +
+                L"\n生效范围：" + scope + L"\n\n";
+        }
+        summary += L"确认保存这些配置，并安装 / 更新 WinContext 资源管理器扩展吗？";
+        if (MessageBoxW(g_window, summary.c_str(), L"确认一键配置", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+            if (Persist()) {
+                RunPackageScript(L"Install-Release.ps1");
+            } else {
+                g_items = originalItems;
+                g_selected = g_items.empty() ? -1 : static_cast<int>(g_items.size()) - 1;
+                RefreshList();
+                if (g_selected >= 0) ShowSelected();
+            }
+        } else {
+            g_items = originalItems;
+            g_selected = g_items.empty() ? -1 : static_cast<int>(g_items.size()) - 1;
+            RefreshList();
+            if (g_selected >= 0) ShowSelected();
+            Status(L"已取消一键配置，未保存新菜单项。");
+        }
+    } else if (warnings.empty()) {
+        if (g_items.size() != originalItems.size()) {
+            if (Persist()) RunPackageScript(L"Install-Release.ps1");
+            else g_items = originalItems;
+        } else MessageBoxW(g_window,
+            L"没有新增配置。可能未检测到安装，也可能这些软件已经添加。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
+            L"没有新增配置", MB_ICONINFORMATION);
+    }
+    if (!warnings.empty())
+        MessageBoxW(g_window, warnings.c_str(), L"发现多个安装位置", MB_ICONINFORMATION);
+}
+
+enum : int {
+    IDC_MENU_LIST = 2101, IDC_MENU_DISABLE = 2102, IDC_MENU_RESTORE = 2103,
+    IDC_MENU_ELEVATE = 2104, IDC_MENU_REFRESH = 2105, IDC_MENU_CLOSE = 2106
+};
+HWND g_menuWindow{}, g_menuList{};
+std::vector<MenuEntry> g_systemEntries;
+
+HWND MenuControl(HWND parent, const wchar_t* cls, const wchar_t* text, DWORD style,
+    int x, int y, int w, int h, int id) {
+    HWND control = CreateWindowExW(0, cls, text, WS_CHILD | WS_VISIBLE | style,
+        x, y, w, h, parent, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)),
+        GetModuleHandleW(nullptr), nullptr);
+    SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
+    return control;
+}
+
+void RefreshMenuInventory() {
+    if (!g_menuList) return;
+    EnumerateMenuEntries(g_systemEntries);
+    SendMessageW(g_menuList, LB_RESETCONTENT, 0, 0);
+    for (const auto& entry : g_systemEntries) {
+        std::wstring label = entry.disabled ? L"[已禁用·可恢复] " : (entry.hive + L" ");
+        label += entry.context + L" / " + entry.displayName;
+        if (!entry.command.empty()) {
+            label += L"  —  ";
+            label += entry.command.substr(0, 110);
+        }
+        SendMessageW(g_menuList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+    }
+}
+
+int SelectedMenuEntry() {
+    if (!g_menuList) return -1;
+    const LRESULT index = SendMessageW(g_menuList, LB_GETCURSEL, 0, 0);
+    return index == LB_ERR ? -1 : static_cast<int>(index);
+}
+
+void DisableSelectedMenuEntry() {
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
+    const auto& entry = g_systemEntries[index];
+    if (entry.disabled) {
+        MessageBoxW(g_menuWindow, L"该项目已经被 WinContext 隔离。可使用“恢复所选项”还原。", L"无需重复操作", MB_ICONINFORMATION);
         return;
     }
-    RunElevatedScript(L"Install-Release.ps1", L" -LockHunterPath " + QuoteArg(selected));
+    const std::wstring prompt = L"确定从右键菜单中移除“" + entry.displayName +
+        L"”吗？\n\nWinContext 会先复制完整注册表子树作为备份，再移除该菜单对应的注册项。不会注销共享 COM 类，也不会删除目标程序。此操作可恢复。";
+    if (MessageBoxW(g_menuWindow, prompt.c_str(), L"可恢复地移除菜单项", MB_YESNO | MB_ICONWARNING) != IDYES) return;
+    std::wstring error;
+    if (!SetMenuEntryDisabled(entry, true, error)) {
+        MessageBoxW(g_menuWindow, error.c_str(), L"无法移除菜单项", MB_ICONWARNING);
+        return;
+    }
+    RefreshMenuInventory();
 }
 
-void Uninstall() {
-    if (MessageBoxW(g_window, L"确定要卸载 LockHunter Win11 右键菜单吗？\n\n这会移除右键菜单扩展、签名证书和保存的路径，不会删除 LockHunter64.exe。", L"确认卸载", MB_YESNO | MB_ICONQUESTION) == IDYES)
-        RunElevatedScript(L"Uninstall-Release.ps1", L"");
+void RestoreSelectedMenuEntry() {
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
+    const auto& entry = g_systemEntries[index];
+    if (!entry.disabled) {
+        MessageBoxW(g_menuWindow, L"所选项目不是 WinContext 隔离的项目。", L"无法恢复", MB_ICONINFORMATION);
+        return;
+    }
+    std::wstring error;
+    if (!SetMenuEntryDisabled(entry, false, error)) {
+        MessageBoxW(g_menuWindow, error.c_str(), L"恢复失败", MB_ICONWARNING);
+        return;
+    }
+    RefreshMenuInventory();
 }
 
+void ReopenManagerElevated() {
+    wchar_t path[32768]{};
+    const DWORD n = GetModuleFileNameW(nullptr, path, _countof(path));
+    if (!n || n >= _countof(path)) return;
+    SHELLEXECUTEINFOW info{};
+    info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_NOCLOSEPROCESS;
+    info.lpVerb = L"runas";
+    info.lpFile = path;
+    info.nShow = SW_SHOWNORMAL;
+    if (!ShellExecuteExW(&info)) {
+        if (GetLastError() != ERROR_CANCELLED)
+            MessageBoxW(g_menuWindow, L"无法以管理员身份重新打开 WinContext。", L"启动失败", MB_ICONERROR);
+        return;
+    }
+    if (info.hProcess) CloseHandle(info.hProcess);
+}
+
+LRESULT CALLBACK MenuInventoryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_CREATE:
+        g_menuWindow = hwnd;
+        MenuControl(hwnd, L"STATIC",
+            L"系统菜单清单：支持的注册表菜单项可安全隔离并恢复；未知/打包应用扩展不会被强制删除。",
+            SS_LEFT, 20, 12, 820, 36, 0);
+        g_menuList = MenuControl(hwnd, L"LISTBOX", L"",
+            LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 54, 820, 390, IDC_MENU_LIST);
+        MenuControl(hwnd, L"BUTTON", L"移除所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 20, 462, 170, 34, IDC_MENU_DISABLE);
+        MenuControl(hwnd, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 202, 462, 120, 34, IDC_MENU_RESTORE);
+        MenuControl(hwnd, L"BUTTON", L"以管理员身份重新打开", BS_PUSHBUTTON | WS_TABSTOP, 334, 462, 180, 34, IDC_MENU_ELEVATE);
+        MenuControl(hwnd, L"BUTTON", L"刷新", BS_PUSHBUTTON | WS_TABSTOP, 526, 462, 90, 34, IDC_MENU_REFRESH);
+        MenuControl(hwnd, L"BUTTON", L"关闭", BS_PUSHBUTTON | WS_TABSTOP, 750, 462, 90, 34, IDC_MENU_CLOSE);
+        RefreshMenuInventory();
+        return 0;
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDC_MENU_DISABLE: DisableSelectedMenuEntry(); return 0;
+        case IDC_MENU_RESTORE: RestoreSelectedMenuEntry(); return 0;
+        case IDC_MENU_ELEVATE: ReopenManagerElevated(); return 0;
+        case IDC_MENU_REFRESH: RefreshMenuInventory(); return 0;
+        case IDC_MENU_CLOSE: DestroyWindow(hwnd); return 0;
+        }
+        break;
+    case WM_DESTROY:
+        g_menuWindow = nullptr;
+        g_menuList = nullptr;
+        g_systemEntries.clear();
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+void ScanSystemMenus() {
+    if (g_menuWindow && IsWindow(g_menuWindow)) {
+        ShowWindow(g_menuWindow, SW_SHOW);
+        SetForegroundWindow(g_menuWindow);
+        RefreshMenuInventory();
+        return;
+    }
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = MenuInventoryProc;
+    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"WinContextSystemMenuInventory";
+    RegisterClassW(&wc);
+    g_menuWindow = CreateWindowExW(WS_EX_DLGMODALFRAME, wc.lpszClassName,
+        L"WinContext — 系统右键菜单管理", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
+        CW_USEDEFAULT, CW_USEDEFAULT, 880, 560, g_window, nullptr, wc.hInstance, nullptr);
+    if (g_menuWindow) {
+        ShowWindow(g_menuWindow, SW_SHOW);
+        UpdateWindow(g_menuWindow);
+    }
+}
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
-        HFONT font = static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
-        auto make = [&](DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style, int x, int y, int w, int h, int id) {
-            HWND c = CreateWindowExW(ex, cls, text, WS_CHILD | WS_VISIBLE | style, x, y, w, h, hwnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), GetModuleHandleW(nullptr), nullptr);
-            SendMessageW(c, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE); return c;
-        };
-        make(0, L"STATIC", L"WinContext - Windows 11 右键菜单管理器", SS_LEFT, 24, 20, 500, 30, 0);
-        make(0, L"STATIC", L"选择 LockHunter64.exe，然后安装或卸载右键菜单扩展。", SS_LEFT, 24, 54, 500, 24, 0);
-        g_status = make(0, L"STATIC", L"状态：正在检测……", SS_LEFT, 24, 92, 500, 24, IDC_STATUS);
-        make(0, L"STATIC", L"LockHunter 程序路径：", SS_LEFT, 24, 132, 500, 22, 0);
-        g_path = make(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 24, 158, 400, 28, IDC_PATH);
-        g_install = make(0, L"BUTTON", L"安装 / 更新", BS_DEFPUSHBUTTON | WS_TABSTOP, 24, 210, 140, 36, IDC_INSTALL);
-        g_uninstall = make(0, L"BUTTON", L"卸载", BS_PUSHBUTTON | WS_TABSTOP, 174, 210, 100, 36, IDC_UNINSTALL);
-        make(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 434, 158, 90, 28, IDC_BROWSE);
-        make(0, L"STATIC", L"提示：管理器需与 ZIP 中的安装文件放在同一文件夹。", SS_LEFT, 24, 266, 510, 22, 0);
-        RefreshStatus();
+        g_window = hwnd;
+        g_title = Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
+        g_labelProfiles = Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 310, 22, 0);
+        g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
+        g_labelName = Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 354, 50, 700, 22, 0);
+        g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 76, 700, 28, IDC_NAME);
+        g_labelExe = Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 354, 116, 700, 22, 0);
+        g_exe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 142, 606, 28, IDC_EXE);
+        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 970, 142, 84, 28, IDC_BROWSE);
+        g_labelArgs = Control(0, L"STATIC", L"启动参数模板 / 内置操作说明（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT | SS_NOPREFIX, 354, 184, 700, 34, 0);
+        g_args = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 354, 220, 700, 54, IDC_ARGS);
+        g_labelScope = Control(0, L"STATIC", L"生效范围", SS_LEFT, 354, 286, 700, 22, 0);
+        g_files = Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 354, 312, 70, 26, IDC_FILES);
+        g_folders = Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 440, 312, 90, 26, IDC_FOLDERS);
+        g_drives = Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 546, 312, 70, 26, IDC_DRIVES);
+        g_labelExtensions = Control(0, L"STATIC", L"文件后缀限制（可选；留空表示所有文件；用分号分隔，例如 .zip;.7z;.tar.gz）", SS_LEFT, 354, 350, 700, 34, 0);
+        g_extensions = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 386, 700, 28, IDC_EXTENSIONS);
+        g_listMode = Control(0, L"BUTTON", L"将多选路径作为一个参数列表传递（需使用 {selected_list}）", BS_AUTOCHECKBOX | WS_TABSTOP, 354, 424, 700, 26, IDC_LISTMODE);
+        Control(0, L"BUTTON", L"添加", BS_PUSHBUTTON | WS_TABSTOP, 20, 620, 82, 34, IDC_ADD);
+        Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 620, 100, 34, IDC_SAVE);
+        Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 620, 102, 34, IDC_DELETE);
+        Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 354, 466, 112, 34, IDC_TOGGLE);
+        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 480, 466, 154, 34, IDC_QUICK);
+        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 648, 466, 170, 34, IDC_SCAN);
+        Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 354, 510, 154, 34, IDC_INSTALL);
+        Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 520, 510, 116, 34, IDC_UNINSTALL);
+        g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 700, 1100, 22, IDC_STATUS);
+        LayoutMainWindow(hwnd);
+        SendMessageW(g_files, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(g_folders, BM_SETCHECK, BST_CHECKED, 0);
+        LoadProfiles(g_items);
+        RefreshList();
+        if (g_selected >= 0) ShowSelected();
+        Status(L"编辑配置后点击“保存修改”。系统菜单管理支持安全隔离与恢复。");
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutMainWindow(hwnd);
+        return 0;
+    case WM_GETMINMAXINFO: {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lp);
+        if (limits) {
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const int scale = static_cast<int>(dpi ? dpi : 96);
+            limits->ptMinTrackSize.x = MulDiv(980, scale, 96);
+            limits->ptMinTrackSize.y = MulDiv(740, scale, 96);
+        }
         return 0;
     }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
-        case IDC_BROWSE: Browse(); return 0;
-        case IDC_INSTALL: Install(); return 0;
-        case IDC_UNINSTALL: Uninstall(); return 0;
+        case IDC_PROFILES:
+            if (HIWORD(wp) == LBN_SELCHANGE) { g_selected = static_cast<int>(SendMessageW(g_profiles, LB_GETCURSEL, 0, 0)); ShowSelected(); }
+            return 0;
+        case IDC_BROWSE: BrowseExecutable(); return 0;
+        case IDC_ADD: AddProfile(); return 0;
+        case IDC_SAVE: SaveSelected(); return 0;
+        case IDC_DELETE: DeleteSelected(); return 0;
+        case IDC_TOGGLE: ToggleSelected(); return 0;
+        case IDC_QUICK: QuickAdd(); return 0;
+        case IDC_SCAN: ScanSystemMenus(); return 0;
+        case IDC_INSTALL: RunPackageScript(L"Install-Release.ps1"); return 0;
+        case IDC_UNINSTALL:
+            if (MessageBoxW(g_window, L"确定卸载 WinContext 资源管理器扩展吗？\n\n不会删除已配置的第三方软件，也会保留 WinContext 配置文件。", L"确认卸载", MB_YESNO | MB_ICONQUESTION) == IDYES) RunPackageScript(L"Uninstall-Release.ps1");
+            return 0;
         }
         break;
     case WM_DESTROY: PostQuitMessage(0); return 0;
@@ -197,19 +749,24 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&controls);
-    g_root = GetExeFolder();
-    WNDCLASSW wc{}; wc.lpfnWndProc = WndProc; wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW); wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    wc.lpszClassName = L"LockHunterMenuManagerWindow";
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = WndProc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+    wc.lpszClassName = L"WinContextManagerWindow";
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
-    g_window = CreateWindowExW(0, wc.lpszClassName, L"WinContext 管理器（当前原型：LockHunter）", WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 570, 350, nullptr, nullptr, instance, nullptr);
-    if (!g_window) return 1;
-    ShowWindow(g_window, show); UpdateWindow(g_window);
+    HWND window = CreateWindowExW(0, wc.lpszClassName, L"WinContext 管理器",
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1200, 820,
+        nullptr, nullptr, instance, nullptr);
+    if (!window) { CoUninitialize(); return 1; }
+    ShowWindow(window, show);
+    UpdateWindow(window);
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }
     CoUninitialize();

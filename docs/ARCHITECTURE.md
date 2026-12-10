@@ -8,41 +8,25 @@ Examples include 7-Zip, 7-Zip ZS, LockHunter Portable, and arbitrary user-select
 
 ## Profile model
 
-Use a versioned UTF-8 JSON document stored per user under:
+The first implementation stores profiles in a per-user UTF-16 INI file:
 
-    %LOCALAPPDATA%\WinContext\profiles.json
+    %LOCALAPPDATA%\WinContext\profiles.ini
 
-Conceptual schema:
+The file contains a [Profiles] Count value and numbered [ProfileN] sections. Each profile stores:
 
-    {
-      "schemaVersion": 1,
-      "profiles": [
-        {
-          "id": "7zip-default",
-          "name": "Open with 7-Zip",
-          "enabled": true,
-          "executable": "C:\\Program Files\\7-Zip\\7zFM.exe",
-          "icon": "",
-          "arguments": "{selected}",
-          "itemTypes": ["file", "directory"],
-          "selectionMode": "each"
-        }
-      ]
-    }
+- Id: stable profile identifier.
+- ParentId: optional parent profile ID for a cascading submenu. Empty means a top-level profile.
+- Action: optional built-in action identifier; group creates a submenu container and 7z-* values dispatch reviewed archive operations.
+- Name: context-menu title shown to the user.
+- Enabled: whether the profile is active.
+- Executable: absolute path to the target executable.
+- Icon: optional icon source path.
+- Arguments: explicit argument template.
+- ItemTypes: bitmask for file, directory, and drive support.
+- PassSelectionAsList: explicit multi-selection mode; requires {selected_list}.
 
-This is a design example, not a claim that the current v0.1.x executable already reads this schema.
-
-### Required fields
-
-- id: stable profile identifier.
-- name: context-menu title shown to the user.
-- enabled: whether the profile is active.
-- executable: absolute path to the target executable.
-- icon: optional icon source path and optional resource index.
-- arguments: explicit argument template.
-- itemTypes: supported shell item types such as file, directory, and drive.
-- selectionMode: whether selected items are passed individually or as one multi-item argument sequence.
-
+This is the current on-disk implementation. The earlier JSON schema was a design sketch and is not the format read by the current code.
+ 
 ## Argument-template safety
 
 The first implementation should support a small documented token set:
@@ -60,10 +44,14 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 ## Explorer integration
 
 - Keep a single packaged IExplorerCommand COM provider.
-- Use IExplorerCommand::EnumSubCommands to expose configured profiles under a WinContext submenu, or use another documented Windows 11 registration design if tests show a better native presentation.
+- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands, so built-in 7-Zip and 7-Zip ZS menus are registered as independent COM command classes/verbs; each enumerates its leaf actions directly. The general WinContext command exposes only direct, non-group profiles. This one-level layout is implemented in package version 1.1.1.0.
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
+
+## Cascading 7-Zip presets
+
+The 7-Zip and 7-Zip ZS Quick Add presets create profile groups whose actions are exposed by separate registered one-level Explorer command flyouts. This avoids the unsupported nested-subcommand shape (WinContext > 7-Zip > action). The child commands include the standard Add to Archive dialog, quick 7z/ZIP creation, the Extract Files dialog, extraction to the archive's parent folder, extraction to a folder named after the archive, archive testing, and opening the archive in the matching installation's file manager. They invoke the matching installation's 7zG.exe for archive operations and 7zFM.exe for opening. Extraction/open children are visible only for recognized archive extensions. These command-line presets are a practical built-in subset, not a byte-for-byte reproduction of every option in the upstream 7-Zip shell extension; the 1.1.1.0 package has been installed and the extraction flow manually verified on Windows 11 26H2; remaining actions and less common 7-Zip ZS switch combinations should continue to be tested.
 
 ## GUI manager
 
@@ -128,7 +116,7 @@ Do not collapse entries merely because they share a display name. Preserve disti
 
 1. Reversible disable/enable is preferred. Use a documented, source-specific visibility mechanism and preserve the original registration exactly.
 2. Remove WinContext-owned entries only when an ownership marker and backup prove that WinContext created them.
-3. External registration removal is not a default action. If a registration type has no reliable reversible disable mechanism, show it as read-only and explain why. Never delete an unknown COM class, shared DLL registration, package registration, or parent key merely because it appears in a scan.
+3. For supported classic shell verbs and context-specific COM handler registrations, copy the complete context registration subtree to a per-user backup key, then remove only that context-specific registration key. Restore by recreating the original key from the snapshot, and refuse to overwrite a newer registration. Never unregister the shared COM class, delete a shared DLL registration, package registration, or parent key. Unsupported registration types remain read-only.
 4. A missing executable or DLL is a diagnostic hint, not proof that a registration is safe to delete. Offer backup and require explicit confirmation; prefer disabling only where a tested reversible mechanism exists.
 
 A COM handler may be shared by multiple shell surfaces or applications. Do not unregister that COM server or delete its CLSID registration as a shortcut for hiding one menu item.
@@ -170,3 +158,25 @@ The GUI should have four primary pages:
 6. Validate on supported Windows 11 builds, including clean install, upgrade from v0.1.x, uninstall, Explorer restart, and recovery from interrupted changes.
 
 The inventory and management engine must never run inside Explorer's COM callback. Keep Explorer callbacks fast and isolated from registry scanning, file-system traversal, backup creation, and UI operations.
+
+## Current implementation status
+
+The current implementation uses a per-user UTF-16 INI profile store at %LOCALAPPDATA%\WinContext\profiles.ini; the earlier JSON schema above was a design sketch, not the current on-disk format.
+
+Implemented in the feature branch:
+- A shared IExplorerCommand provider enumerates enabled profiles as WinContext submenu entries.
+- The native manager supports add/edit/save/delete/enable/disable, executable browsing, common Quick Add detection, install/update and uninstall.
+- Quick Add checks common Program Files paths and registered uninstall locations for 7-Zip and 7-Zip ZS; LockHunter common paths are also checked. Custom installations remain manually selectable.
+- Profile dispatch supports explicit item-type filtering, quoted arguments, per-item multi-selection, and selected-list mode.
+- The system inventory scans common 64-bit HKCU/HKLM Software\Classes shell-verb and context-menu-handler locations, including extension-specific registrations.
+- Supported registrations are backed up under HKCU\Software\WinContext\RegistryBackups before only the context-specific key is removed. A per-user journal maps the backup to its original location and supports restore without overwriting a newer key.
+- Native CI regression tests cover Windows argument quoting and registry backup/remove/restore behavior.
+
+Not yet implemented or not yet validated:
+- Profile import/export, a dedicated icon picker, and a full profile preview editor.
+- Complete discovery of packaged app extensions and every modern Windows 11 menu provider.
+- Bulk operations, backup cleanup UI, and a permanent-delete workflow.
+- Broader manual validation of all actions, all shell item types, upgrade paths from older prototypes, and third-party extension compatibility.
+
+The current menu inventory is deliberately limited to the registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
+

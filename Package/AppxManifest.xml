@@ -11,11 +11,11 @@
   <Identity
     Name="Local.LockHunter.Win11ContextMenu"
     Publisher="CN=LockHunterWin11Menu"
-    Version="1.0.0.0"
+    Version="1.1.1.0"
     ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>LockHunter Windows 11 Context Menu</DisplayName>
-    <PublisherDisplayName>LockHunter Win11 Menu contributors</PublisherDisplayName>
+    <DisplayName>WinContext</DisplayName>
+    <PublisherDisplayName>WinContext contributors</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
   <Dependencies>
@@ -29,14 +29,13 @@
   </Resources>
   <Applications>
     <Application
-      Id="LockHunterMenu"
-      Executable="LockHunterMenuStub.exe"
-     
+      Id="WinContext"
+      Executable="WinContextHost.exe"
       uap10:RuntimeBehavior="win32App"
       uap10:TrustLevel="mediumIL">
       <uap:VisualElements
-        DisplayName="LockHunter Menu"
-        Description="LockHunter Windows 11 context menu"
+        DisplayName="WinContext"
+        Description="Configurable Windows 11 context menu commands"
         BackgroundColor="transparent"
         AppListEntry="none"
         Square150x150Logo="Assets\StoreLogo.png"
@@ -44,9 +43,17 @@
       <Extensions>
         <com:Extension Category="windows.comServer">
           <com:ComServer>
-            <com:SurrogateServer DisplayName="LockHunter Context Menu">
+            <com:SurrogateServer DisplayName="WinContext Explorer Command">
               <com:Class
                 Id="6b05a1d2-9d4c-4c1e-a162-7b5e39812043"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f71-2b6a-4a90-9c31-5f7a11200101"
+                Path="ContextMenu.dll"
+                ThreadingModel="STA" />
+              <com:Class
+                Id="3d8e4f72-2b6a-4a90-9c31-5f7a11200102"
                 Path="ContextMenu.dll"
                 ThreadingModel="STA" />
             </com:SurrogateServer>
@@ -55,19 +62,19 @@
         <desktop4:Extension Category="windows.fileExplorerContextMenus">
           <desktop4:FileExplorerContextMenus>
             <desktop10:ItemType Type="*">
-              <desktop10:Verb
-                Id="LockHunterFile"
-                Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextFile" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextSevenZipFile" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb Id="WinContextSevenZipZsFile" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Directory">
-              <desktop10:Verb
-                Id="LockHunterFolder"
-                Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextFolder" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextSevenZipFolder" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb Id="WinContextSevenZipZsFolder" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
             <desktop10:ItemType Type="Drive">
-              <desktop10:Verb
-                Id="LockHunterDrive"
-                Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextDrive" Clsid="6b05a1d2-9d4c-4c1e-a162-7b5e39812043" />
+              <desktop10:Verb Id="WinContextSevenZipDrive" Clsid="3d8e4f71-2b6a-4a90-9c31-5f7a11200101" />
+              <desktop10:Verb Id="WinContextSevenZipZsDrive" Clsid="3d8e4f72-2b6a-4a90-9c31-5f7a11200102" />
             </desktop10:ItemType>
           </desktop4:FileExplorerContextMenus>
         </desktop4:Extension>

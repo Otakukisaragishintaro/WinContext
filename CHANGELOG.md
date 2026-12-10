@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.1.0 — Windows x64
+
+- Replace the unsupported nested Explorer submenu design with independent one-level 7-Zip and 7-Zip ZS command flyouts.
+- Add Add to Archive, quick 7z/ZIP creation, Extract Files, extract-here, extract-to-archive-named-folder, archive testing, and open-in-file-manager actions.
+- Detect archive extensions so extraction and open actions are shown only for archive selections.
+- Resolve each preset action to the matching 7-Zip or 7-Zip ZS installation executables.
+- Preserve user-created profiles while migrating the exact legacy Quick Add launcher profiles.
+- Increment the MSIX package version to 1.1.1.0 so Windows can update an installed 1.1.0.0 package.
+- Pass Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly.
+- Manually verify installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2. Other actions and third-party shell configurations may need additional testing.
+
+## Unreleased — cascading 7-Zip actions
+
+- Replace the 7-Zip and 7-Zip ZS single-launch Quick Add entries with nested action menus.
+- Add the standard Add to Archive dialog, quick 7z/ZIP creation, Extract Files dialog, extract-here, extract-to-folder, archive testing, and opening an archive in the file manager.
+- Detect archive extensions so extraction/open actions are shown only for archive selections.
+- Migrate the exact legacy Quick Add launcher profiles without deleting user-created profiles.
+- Add regression coverage for common archive extension recognition. Windows Explorer runtime verification is still pending.
+
 ## Unreleased — WinContext generalization
 
 - Rename the product concept from a LockHunter-only Explorer menu helper to WinContext, a general Windows 11 context-menu extension manager.

@@ -6,13 +6,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Publish the v0.1.4 GUI installer test release after a successful build"
-        required: false
-        type: boolean
-        default: false
-
 permissions:
   contents: write
 
@@ -29,15 +22,23 @@ jobs:
 
       - name: Compile native Explorer command
         shell: cmd
-        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp /link /DEF:src\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
+        run: cl /nologo /LD /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\ContextMenu.cpp src\Config.cpp /link /DEF:src\ContextMenu.def /OUT:ContextMenu.dll ole32.lib shell32.lib shlwapi.lib user32.lib uuid.lib
 
       - name: Compile sparse-package host
         shell: cmd
-        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuStub.exe
+        run: cl /nologo /DUNICODE /D_UNICODE src\Stub.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextHost.exe
 
       - name: Compile GUI installer and uninstaller
         shell: cmd
-        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp /link /SUBSYSTEM:WINDOWS /OUT:LockHunterMenuManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib uuid.lib
+        run: cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc src\Manager.cpp src\Config.cpp src\MenuManager.cpp /link /SUBSYSTEM:WINDOWS /OUT:WinContextManager.exe ole32.lib shell32.lib shlwapi.lib comctl32.lib user32.lib gdi32.lib advapi32.lib uuid.lib
+
+      - name: Compile and run native regression tests
+        shell: cmd
+        run: |
+          cl /nologo /std:c++17 /EHsc /utf-8 /DUNICODE /D_UNICODE /Isrc tests\WinContextTests.cpp src\Config.cpp src\MenuManager.cpp /link /SUBSYSTEM:CONSOLE /OUT:WinContextTests.exe ole32.lib shell32.lib shlwapi.lib advapi32.lib user32.lib uuid.lib
+          if errorlevel 1 exit /b 1
+          WinContextTests.exe
+          if errorlevel 1 exit /b 1
 
       - name: Validate manifest and assemble signed MSIX package
         shell: pwsh
@@ -57,17 +58,17 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dist, (Join-Path $stage "Assets") | Out-Null
           Copy-Item "Package/AppxManifest.xml" $stage
           Copy-Item "ContextMenu.dll" $stage
-          Copy-Item "LockHunterMenuStub.exe" $stage
+          Copy-Item "WinContextHost.exe" $stage
           $logo64 = Get-Content -Raw "Package/Assets/StoreLogo.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/StoreLogo.png"), [Convert]::FromBase64String($logo64.Trim()))
           $smallLogo64 = Get-Content -Raw "Package/Assets/Square44.png.base64"
           [IO.File]::WriteAllBytes((Join-Path $stage "Assets/Square44.png"), [Convert]::FromBase64String($smallLogo64.Trim()))
 
-          $msix = Join-Path $dist "LockHunterWin11Menu.msix"
+          $msix = Join-Path $dist "WinContext.msix"
           & $makeAppx.FullName pack /d $stage /p $msix /o
           if ($LASTEXITCODE -ne 0) { throw "MakeAppx failed." }
 
-          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "LockHunter Win11 Menu test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=LockHunterWin11Menu" -KeyUsage DigitalSignature -FriendlyName "WinContext test signing" -CertStoreLocation "Cert:\CurrentUser\My" -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 -KeyExportPolicy Exportable
           $cer = Join-Path $dist "LockHunterWin11Menu.cer"
           $pfx = Join-Path $env:RUNNER_TEMP "LockHunterWin11Menu.pfx"
           $passwordText = [Guid]::NewGuid().ToString("N")
@@ -82,59 +83,61 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "SignTool could not verify the signed MSIX." }
           Remove-Item -LiteralPath $pfx -Force
 
-          Copy-Item "LockHunterMenuManager.exe" $dist
+          Copy-Item "WinContextManager.exe" $dist
           Copy-Item "scripts/Install-Release.ps1" $dist
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "LockHunter Win11 Menu - Windows x64 GUI test build",
+            "WinContext 1.1.1.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
-            "2. Double-click LockHunterMenuManager.exe.",
-            "3. Browse to your LockHunter64.exe file.",
-            "4. Click Install / Update. Approve the Windows UAC prompt.",
-            "5. To remove the extension, open the manager and click Uninstall.",
+            "2. Double-click WinContextManager.exe.",
+            "3. Add an application profile or use Quick Add to detect supported applications.",
+            "4. Click Install / Update Extension. Approve the Windows UAC prompt.",
+            "5. To remove the extension, open the manager and click Uninstall Extension.",
             "6. Restart File Explorer if the menu does not appear or remains visible.",
             "",
             "Keep the manager, MSIX, certificate and PowerShell support scripts together.",
             "The GUI invokes the included scripts silently and requests UAC when needed.",
-            "Uninstall removes the menu package, test certificate and saved path only.",
-            "Your LockHunter application and executable are never deleted or modified.",
+            "Uninstall removes the package and its test certificate; user profiles and registry backup records are preserved.",
+            "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "Windows 11 26H2 runtime behavior has not yet been independently verified.",
-            "Report results at https://github.com/Otakukisaragishintaro/LockHunter-Win11-Menu/issues"
+            "Windows 11 26H2 installation and the 7-Zip / 7-Zip ZS extraction flow have been manually verified; other configurations may need testing.",
+            "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
           $hash = (Get-FileHash -Algorithm SHA256 $msix).Hash
           Set-Content -Encoding ASCII (Join-Path $dist "MSIX-SHA256.txt") $hash
-          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $PWD "LockHunterWin11Menu-Windows-x64.zip") -Force
+          Compress-Archive -Path (Join-Path $dist "*") -DestinationPath (Join-Path $PWD "WinContext-Windows-x64.zip") -Force
 
       - name: Upload test package
         uses: actions/upload-artifact@v4
         with:
-          name: LockHunterWin11Menu-Windows-x64
-          path: LockHunterWin11Menu-Windows-x64.zip
+          name: WinContext-Windows-x64
+          path: WinContext-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish GUI installer test release
-        if: (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+      - name: Publish WinContext 1.1.1 GitHub Release
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v0.1.4
-          name: LockHunter Win11 Menu v0.1.4 - GUI installer
-          artifacts: LockHunterWin11Menu-Windows-x64.zip
+          tag: v1.1.1
+          name: WinContext 1.1.1.0 - Windows x64
+          artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
-          generateReleaseNotes: true
-          prerelease: true
-          makeLatest: false
+          generateReleaseNotes: false
+          prerelease: false
+          makeLatest: true
           body: |
-            v0.1.4 adds a small native Windows GUI for installation, executable-path selection, updating and uninstalling.
+            WinContext 1.1.1.0 is the first published general-purpose WinContext release with independently registered 7-Zip and 7-Zip ZS one-level Explorer flyouts.
 
-            - Double-click LockHunterMenuManager.exe; no manual PowerShell commands are required.
-            - Browse for LockHunter64.exe and install/update the Explorer menu extension.
-            - Uninstall removes only the extension, its test signing certificate and saved path; it does not delete LockHunter.
-            - The manager requests administrator approval through Windows UAC when needed.
+            - Fixes the unsupported nested IExplorerCommand submenu layout.
+            - Adds archive creation, extraction, testing, and file-manager actions for 7-Zip and 7-Zip ZS.
+            - Increments the MSIX package version to 1.1.1.0 so it upgrades an existing 1.1.0.0 installation.
+            - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
-            **Important:** This is an experimental self-signed test release. Windows 11 26H2 runtime behavior has not been independently verified. Keep all files from the ZIP together.
+            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Installation and the 7-Zip / 7-Zip ZS extraction flow were manually verified on Windows 11 26H2.
+
+            **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. This MSIX is signed with the project's self-signed test certificate.

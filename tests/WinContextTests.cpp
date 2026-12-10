@@ -1,0 +1,182 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <string>
+#include <vector>
+#include <iostream>
+#include "Config.h"
+#include "MenuManager.h"
+
+namespace {
+bool Check(bool condition, const wchar_t* message) {
+    if (!condition) std::wcerr << L"FAIL: " << message << L"\n";
+    return condition;
+}
+
+bool SetDefaultString(HKEY key, const wchar_t* value) {
+    return RegSetValueExW(key, nullptr, 0, REG_SZ,
+        reinterpret_cast<const BYTE*>(value),
+        static_cast<DWORD>((wcslen(value) + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
+}
+}
+
+int wmain() {
+    bool ok = true;
+    const std::wstring sevenZipAnchor = L"C:\\Program Files\\7-Zip-ZS\\7zG.exe";
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-add-dialog") == sevenZipAnchor,
+        L"add dialog uses 7zG.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-extract-dialog") == sevenZipAnchor,
+        L"extract dialog uses 7zG.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-add-7z") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"quick archive uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-extract-here") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"quick extraction uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-test") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7z.exe", L"archive test uses 7z.exe");
+    ok &= Check(GetSevenZipActionExecutable(sevenZipAnchor, L"7z-open") ==
+        L"C:\\Program Files\\7-Zip-ZS\\7zFM.exe", L"archive open uses 7zFM.exe");
+    ok &= Check(QuoteWindowsArgument(L"") == L"\"\"", L"empty argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"plain") == L"\"plain\"", L"plain argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"C:\\Program Files\\Tool\\tool.exe") ==
+        L"\"C:\\Program Files\\Tool\\tool.exe\"", L"spaces in argument quoting");
+    ok &= Check(QuoteWindowsArgument(L"tail\\") == L"\"tail\\\\\"", L"trailing backslash quoting");
+    ok &= Check(QuoteWindowsArgument(L"a\"b") == L"\"a\\\"b\"", L"embedded quote escaping");
+    ok &= Check(QuoteWindowsArgument(L"C:\\测试\\文件.txt") == L"\"C:\\测试\\文件.txt\"", L"Unicode path quoting");
+    wchar_t tempDirectory[MAX_PATH]{};
+    GetTempPathW(_countof(tempDirectory), tempDirectory);
+    wchar_t tempFile[MAX_PATH]{};
+    GetTempFileNameW(tempDirectory, L"WCT", 0, tempFile);
+    const std::wstring testFile = std::wstring(tempFile) + L".tar.gz";
+    MoveFileW(tempFile, testFile.c_str());
+    ok &= Check(IsArchivePath(testFile), L"compound archive extension detection");
+    std::wstring uppercaseArchive = testFile.substr(0, testFile.size() - 7) + L".ZIP";
+    MoveFileW(testFile.c_str(), uppercaseArchive.c_str());
+    ok &= Check(IsArchivePath(uppercaseArchive), L"case-insensitive zip detection");
+    MoveFileW(uppercaseArchive.c_str(), testFile.c_str());
+    ok &= Check(!IsArchivePath(std::wstring(testFile).substr(0, testFile.size() - 7) + L".txt"), L"ordinary file is not an archive");
+    const std::wstring archiveNamedFolder = testFile + L".zip";
+    CreateDirectoryW(archiveNamedFolder.c_str(), nullptr);
+    ok &= Check(!IsArchivePath(archiveNamedFolder), L"directory named with archive suffix is not an archive");
+    RemoveDirectoryW(archiveNamedFolder.c_str());
+    ToolProfile extensionProfile;
+    extensionProfile.itemTypes = ProfileFiles;
+    extensionProfile.fileExtensions = L".zip;.7z;.tar.gz";
+    ok &= Check(IsProfileFileExtensionAllowed(extensionProfile, testFile), L"custom compound suffix is accepted");
+    extensionProfile.fileExtensions = L".zip;.7z";
+    ok &= Check(!IsProfileFileExtensionAllowed(extensionProfile, testFile), L"unlisted suffix is rejected");
+    extensionProfile.fileExtensions = L".tar.gz";
+    ok &= Check(IsProfilePathSupported(extensionProfile, testFile), L"custom compound suffix passes profile scope");
+    extensionProfile.fileExtensions.clear();
+    ok &= Check(IsProfileFileExtensionAllowed(extensionProfile, testFile), L"empty suffix filter accepts any regular file");
+    extensionProfile.action = L"7z-extract-here";
+    ok &= Check(IsProfilePathSupported(extensionProfile, testFile), L"archive action accepts a recognized archive with default suffix rules");
+    const std::wstring textFile = testFile.substr(0, testFile.size() - 7) + L".txt";
+    ok &= Check(MoveFileW(testFile.c_str(), textFile.c_str()) != FALSE, L"rename test file to ordinary text suffix");
+    ok &= Check(!IsProfilePathSupported(extensionProfile, textFile), L"archive action rejects ordinary TXT files with default suffix rules");
+    ok &= Check(MoveFileW(textFile.c_str(), testFile.c_str()) != FALSE, L"restore archive test file name");
+    DeleteFileW(testFile.c_str());
+    if (!ok) return 1;
+
+    const std::wstring root = L"Software\\Classes\\WinContext.Test";
+    const std::wstring parentPath = root + L"\\shell";
+    const std::wstring keyName = L"WinContextTestVerb";
+    RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+
+    HKEY verb{}, command{};
+    const std::wstring verbPath = parentPath + L"\\" + keyName;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, nullptr, 0,
+        KEY_WRITE | KEY_WOW64_64KEY, nullptr, &verb, nullptr) != ERROR_SUCCESS) return 2;
+    ok &= Check(SetDefaultString(verb, L"WinContext Registry Test"), L"write test menu label");
+    if (RegCreateKeyExW(verb, L"command", 0, nullptr, 0, KEY_WRITE | KEY_WOW64_64KEY,
+        nullptr, &command, nullptr) != ERROR_SUCCESS) {
+        RegCloseKey(verb);
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 3;
+    }
+    ok &= Check(SetDefaultString(command, L"test.exe \"%1\""), L"write test command");
+    RegCloseKey(command);
+    RegCloseKey(verb);
+    if (!ok) {
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 4;
+    }
+
+    MenuEntry active;
+    active.hive = L"HKCU";
+    active.parentPath = parentPath;
+    active.keyName = keyName;
+    active.originalKeyName = keyName;
+    active.displayName = L"WinContext Registry Test";
+    active.context = L"Automated test";
+
+    std::wstring error;
+    if (!SetMenuEntryDisabled(active, true, error)) {
+        std::cerr << "Quarantine failed [length=" << error.size() << "] [";
+        for (wchar_t ch : error) std::cerr << (ch < 128 ? static_cast<char>(ch) : '?');
+        std::cerr << "]\n";
+        RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+        return 5;
+    }
+
+    HKEY check{};
+    const LONG missing = RegOpenKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0,
+        KEY_READ | KEY_WOW64_64KEY, &check);
+    if (missing == ERROR_SUCCESS) RegCloseKey(check);
+    ok &= Check(missing == ERROR_FILE_NOT_FOUND, L"active registration removed after backup");
+
+    std::vector<MenuEntry> entries;
+    EnumerateMenuEntries(entries);
+    MenuEntry disabled;
+    bool found = false;
+    for (const auto& item : entries) {
+        if (item.disabled && item.hive == L"HKCU" && item.parentPath == parentPath &&
+            item.originalKeyName == keyName) {
+            disabled = item;
+            found = true;
+            break;
+        }
+    }
+    ok &= Check(found, L"disabled item is present in the restore journal");
+
+    if (found) {
+        HKEY conflict{};
+        if (RegCreateKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, nullptr, 0,
+            KEY_WRITE | KEY_WOW64_64KEY, nullptr, &conflict, nullptr) == ERROR_SUCCESS) {
+            SetDefaultString(conflict, L"Do not overwrite this later registration");
+            RegCloseKey(conflict);
+        } else {
+            ok &= Check(false, L"create conflicting registration for restore safety test");
+        }
+        const bool refusedOverwrite = !SetMenuEntryDisabled(disabled, false, error);
+        ok &= Check(refusedOverwrite, L"restore refuses to overwrite a newer registration");
+        RegDeleteTreeW(HKEY_CURRENT_USER, verbPath.c_str());
+        if (!SetMenuEntryDisabled(disabled, false, error)) {
+            std::wcerr << L"Restore failed: " << error << L"\n";
+            ok = false;
+        }
+    }
+    if (found) {
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, verbPath.c_str(), 0, KEY_READ | KEY_WOW64_64KEY, &check) == ERROR_SUCCESS) {
+            HKEY restoredCommand{};
+            wchar_t value[256]{};
+            DWORD bytes = sizeof(value);
+            DWORD type = 0;
+            const bool commandRestored =
+                RegOpenKeyExW(check, L"command", 0, KEY_READ | KEY_WOW64_64KEY, &restoredCommand) == ERROR_SUCCESS &&
+                RegQueryValueExW(restoredCommand, nullptr, nullptr, &type,
+                    reinterpret_cast<BYTE*>(value), &bytes) == ERROR_SUCCESS &&
+                std::wstring(value) == L"test.exe \"%1\"";
+            if (restoredCommand) RegCloseKey(restoredCommand);
+            RegCloseKey(check);
+            ok &= Check(commandRestored, L"restored command value matches original");
+        } else {
+            ok &= Check(false, L"restored registry key exists");
+        }
+        if (!disabled.backupKey.empty())
+            RegDeleteTreeW(HKEY_CURRENT_USER, disabled.backupKey.c_str());
+    }
+
+    RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+    if (!ok) return 6;
+    std::wcout << L"WinContext tests passed.\n";
+    return 0;
+}
