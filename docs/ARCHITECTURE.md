@@ -140,12 +140,10 @@ A COM handler may be shared by multiple shell surfaces or applications. Do not u
 
 ### UI information architecture
 
-The GUI should have four primary pages:
+The main manager currently has two separate page sets:
 
-1. Quick Add — detected applications and curated presets, initially 7-Zip, 7-Zip ZS, and LockHunter. Offer one-click setup after validating the executable and show the exact menu actions being added.
-2. My Menu Items — user-defined profiles with add/edit, executable and icon pickers, argument templates, supported item types, multi-selection behavior, and enable/disable.
-3. Legacy Menu Manager — searchable classic registry inventory, filters by context/source/type/status, details showing registration origin and resolved target, reversible quarantine/restore where supported, and a create form for current-user classic Shell verbs.
-4. Backup & Restore — snapshots, diffs, per-operation rollback, and import/export.
+1. **新版菜单配置** — Quick Add and modern profile management, including executable, argument, scope, grouping, batch actions, install, and uninstall.
+2. **旧版右键菜单** — classic registry inventory, filters by context/source/type/status, source/command details, reversible quarantine/restore where supported, and a form to create current-user classic Shell verbs.
 
 ### Detection and preset rules
 
@@ -176,10 +174,10 @@ Implemented in the feature branch:
 - The native manager supports add/edit/save/delete/enable/disable, executable and LockHunter-folder browsing, common Quick Add detection, executable-free group creation, and moving leaf profiles between groups.
 - Quick Add checks common Program Files paths and registered uninstall locations for 7-Zip and 7-Zip ZS; LockHunter common paths are also checked. Custom installations remain manually selectable.
 - Profile dispatch supports explicit item-type filtering, quoted arguments, per-item multi-selection, and selected-list mode.
-- The legacy-menu page scans known HKCU/HKLM `Software\\Classes` registrations in both 32-bit and 64-bit views: common shell roots, extension-specific verbs/handlers, resolved file-type ProgIDs, SystemFileAssociations, Applications, and classic context-menu-handler roots.
+- The legacy-menu page scans known HKCU/HKLM `Software\\Classes` registrations in both 32-bit and 64-bit views: common predefined Shell objects (including network, printers, optical media and library contexts), extension-specific verbs/handlers, resolved file-type ProgIDs, SystemFileAssociations, Applications, Network\\Type children, CLSID-based Shell objects, and classic context-menu-handler roots.
 - Each menu record includes registry hive/view, parent path, name, context, registry type, command/COM identifiers, icon, ownership marker, and whether safe quarantine is supported.
 - Supported registrations are backed up under HKCU\\Software\\WinContext\\RegistryBackups before only the context-specific key is removed. A per-user journal records the source view and supports restore without overwriting a newer key.
-- The legacy page can create current-user classic Shell verbs for files, folders, folder background, and drives, using only `{selected}` / `{selected_list}` argument substitutions and a WinContext ownership marker.
+- The legacy page can create current-user classic Shell verbs for files, folders, folder background, and drives, using `{selected}` / `{selected_list}`. It writes the appropriate `MultiSelectModel` value, maps background `{selected}` to `%V`, marks background verbs with `ImpliedSelectionModel`, and notifies Explorer after successful changes.
 - Native CI regression tests cover Windows argument quoting, executable-free group profile persistence, classic menu creation, selected-path macro expansion, quarantine, and restore.
 
 Not yet implemented or not yet validated:
@@ -188,5 +186,5 @@ Not yet implemented or not yet validated:
 - Editing foreign registrations in place, bulk legacy-menu operations, backup cleanup UI, and permanent deletion.
 - Windows 11 manual validation of the new legacy page, custom classic verbs, all contexts, and third-party extension compatibility.
 
-The current menu inventory is deliberately limited to the registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
+The current menu inventory is deliberately limited to known classic registration types it can identify and safely reverse. It must never present an incomplete scan as a complete list of every menu Windows can display.
 
