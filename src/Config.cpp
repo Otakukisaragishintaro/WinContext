@@ -67,6 +67,15 @@ std::wstring GetProfileStorePath() {
     return base.empty() ? std::wstring{} : base + kAppDirectory + kProfileFile;
 }
 
+std::wstring GetSevenZipActionExecutable(const std::wstring& installationExecutable, const std::wstring& action) {
+    const size_t slash = installationExecutable.find_last_of(L"\\/");
+    const std::wstring directory = slash == std::wstring::npos ? L"" : installationExecutable.substr(0, slash + 1);
+    const wchar_t* filename = L"7z.exe";
+    if (action == L"7z-add-dialog" || action == L"7z-extract-dialog" || action == L"group") filename = L"7zG.exe";
+    else if (action == L"7z-open") filename = L"7zFM.exe";
+    return directory + filename;
+}
+
 std::wstring QuoteWindowsArgument(const std::wstring& value) {
     std::wstring result = L"\"";
     size_t backslashes = 0;
@@ -130,6 +139,16 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         p.passSelectionAsList = ReadBool(section.c_str(), L"PassSelectionAsList", false, path);
         if (!p.id.empty() && !p.name.empty() && !p.executable.empty())
             profiles.push_back(std::move(p));
+    }
+
+    // Normalize legacy presets: each child stores the executable it actually launches.
+    for (auto& p : profiles) {
+        if (p.action.rfind(L"7z-", 0) != 0) continue;
+        const auto parent = std::find_if(profiles.begin(), profiles.end(), [&](const ToolProfile& candidate) {
+            return candidate.id == p.parentId && candidate.action == L"group";
+        });
+        const std::wstring& anchor = parent != profiles.end() ? parent->executable : p.executable;
+        p.executable = GetSevenZipActionExecutable(anchor, p.action);
     }
 
     // Upgrade existing 7-Zip presets in memory so their suffix rules appear
