@@ -7,6 +7,10 @@
 #include <vector>
 #include "Config.h"
 
+// Per-user INI persistence, profile validation, safe argument expansion, and
+// process launching. Keep hierarchy validation centralized here so every caller
+// (manager, migration, and tests) shares the same storage invariants.
+
 namespace {
 constexpr wchar_t kAppDirectory[] = L"\\WinContext";
 constexpr wchar_t kProfileFile[] = L"\\profiles.ini";
@@ -29,6 +33,8 @@ bool ReadBool(const wchar_t* section, const wchar_t* key, bool fallback, const s
     return GetPrivateProfileIntW(section, key, fallback ? 1 : 0, path.c_str()) != 0;
 }
 
+// Parent links must resolve to groups, cannot point to the profile itself, and
+// must form an acyclic tree no deeper than the Explorer group's supported limit.
 bool HasValidParentHierarchy(const std::vector<ToolProfile>& profiles) {
     for (const auto& profile : profiles) {
         if (profile.parentId.empty()) continue;
