@@ -152,6 +152,12 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         p.executable = GetSevenZipActionExecutable(anchor, p.action);
     }
 
+    // Group containers do not own executables. Older 7-Zip preset files stored
+    // the installation's 7zG.exe on the group; action children already retain
+    // their concrete executable paths, so clear the obsolete container value.
+    for (auto& p : profiles)
+        if (p.action == L"group") p.executable.clear();
+
     // Upgrade existing 7-Zip presets in memory so their suffix rules appear
     // in the manager and work immediately without requiring users to re-add them.
     for (auto& p : profiles) {
