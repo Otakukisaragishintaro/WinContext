@@ -96,6 +96,6 @@
 ## Notes
 
 - Third-party application binaries are not included.
-- The current v0.1.x implementation remains LockHunter-specific.
-- Windows 11 26H2 runtime behavior has not been independently verified.
-- This is a pre-release test build, not a production-signed release.
+- The v0.1.x entries above describe the historical LockHunter-only prototype; the current product is the profile-driven WinContext 1.1.x line.
+- Windows 11 behavior varies with Explorer build and third-party shell extensions; see the current README for the latest manual validation status.
+- Release MSIX packages use a self-signed project test certificate and are not production-signed by a commercial publisher.
