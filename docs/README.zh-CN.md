@@ -9,7 +9,7 @@
 - LockHunter 便携版
 - 图像处理、开发辅助及其他自定义 EXE 工具
 
-用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。
+用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。手动浏览选择 `LockHunter.exe`、`LockHunter64.exe` 或 `LockHunterPortable.exe` 时，管理器会自动识别 LockHunter（包括便携版），并预填菜单名称、`{selected}` 参数以及文件、文件夹、磁盘适用范围。
 
 ## 当前版本：1.1.1.0（Windows x64）
 
@@ -64,6 +64,7 @@
 - [x] GUI 添加、编辑、启用、禁用和删除菜单
 - [x] 安全的参数变量展开和 Windows 命令行转义
 - [x] 提供 7-Zip、7-Zip ZS 级联压缩 / 解压操作菜单及 LockHunter 配置模板
+- [x] 手动选择 LockHunter / LockHunter 便携版 EXE 时自动适配菜单配置
 - [ ] 配置导入、导出及旧版配置迁移
 - [x] 在 Windows 11 26H2 上验证安装更新及 7-Zip / 7-Zip ZS 解压流程
 - [ ] 扩展验证全部操作、不同文件类型和第三方 Shell 扩展组合
