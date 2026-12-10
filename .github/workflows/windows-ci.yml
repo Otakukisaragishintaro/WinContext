@@ -93,7 +93,7 @@ jobs:
           Copy-Item "CONTRIBUTING.md" $dist
           Copy-Item "docs" (Join-Path $dist "docs") -Recurse
           $instructions = @(
-            "WinContext 1.1.9.0 - Windows x64 installer",
+            "WinContext 1.2.0.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
@@ -127,29 +127,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish WinContext 1.1.9 GitHub Release
+      - name: Publish WinContext 1.2.0 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v1.1.9
-          name: WinContext 1.1.9.0 - Windows x64
+          tag: v1.2.0
+          name: WinContext 1.2.0.0 - Windows x64
           artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: false
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.9.0 completes the project documentation and adds an About window with a direct GitHub repository link. It retains the nested-group behavior manually tested in 1.1.8.0.
+            WinContext 1.2.0.0 adds a dedicated classic Windows context-menu manager alongside the existing modern WinContext menu configuration.
 
-            - Adds a native About window showing WinContext, version 1.1.9.0, the WNCAL 1.0 license, and the canonical GitHub repository URL.
-            - Adds an Open GitHub Repository button to the About window.
-            - Documents source modules, profile storage, safe argument handling, registry backup/restore, nested-group constraints, build steps, and contribution guidelines.
-            - Includes English and Chinese README files, the changelog, contribution guide, architecture notes, build guide, and WNCAL 1.0 license in the release ZIP.
-            - Preserves nested group containers, current-parent display, self/descendant exclusion, eight-level hierarchy validation, cycle rejection, and path-prefixed flattened Explorer flyouts.
-            - Preserves batch group assignment, multi-select, batch enable/disable, batch deletion, LockHunter's direct command, and 7-Zip / 7-Zip ZS actions.
-            - Increments the MSIX package version to 1.1.9.0 for reliable in-place upgrades.
-            - Includes the native WinContext manager, MSIX package, public test certificate, and install/uninstall scripts.
+            - Adds a separate legacy context-menu page in the main GUI with search, filters, registration details, and responsive layout.
+            - Scans known classic Shell registration locations across HKCU/HKLM and 32-bit/64-bit registry views, including common shell roots, file extensions, ProgIDs, SystemFileAssociations, Applications, namespace objects, and context-specific COM handlers.
+            - Supports reversible quarantine and restore by backing up the exact context-specific registration subtree; shared COM classes and third-party application files are not removed.
+            - Adds creation of current-user classic Shell verbs for files, folders, folder backgrounds, and drives, with documented selection argument tokens.
+            - Keeps ambiguous or unsupported registrations read-only. This is not a universal inventory of modern packaged menu providers.
+            - Includes native regression tests for legacy verb creation, selection models, quarantine, and restore.
+            - Retains the modern WinContext profile manager, nested groups, 7-Zip / 7-Zip ZS actions, and LockHunter integration.
 
-            **Validation:** Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly passed. The nested-group behavior was manually tested and confirmed by the project tester.
+            **Validation:** Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly passed. The legacy page still requires real-world Windows 11 testing across different third-party shell configurations.
 
             **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. The MSIX uses the project's self-signed test certificate.

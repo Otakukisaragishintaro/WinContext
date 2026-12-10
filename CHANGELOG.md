@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — dedicated legacy context-menu manager
+## 1.2.0.0 — Windows x64
 
 - Add a separate **旧版右键菜单** page to the main manager window, distinct from modern WinContext profile configuration.
 - Expand known classic registry inventory to HKCU/HKLM, 32-bit/64-bit views, common shell roots, extension-specific registrations, resolved file-type ProgIDs, SystemFileAssociations, Applications, and context-specific COM handler roots.
@@ -8,7 +8,7 @@
 - Preserve reversible quarantine/restore by backing up the complete context-specific registration subtree; never unregister shared COM classes or delete target applications.
 - Add current-user classic Shell verb creation for files, folders, folder background, and drives, with selected-path argument tokens and an ownership marker.
 - Add native regression coverage for classic verb creation, selection token expansion, quarantine, and restore.
-- This remains a development-branch feature until Windows 11 manual validation is completed; modern packaged extensions and nonstandard providers are not universally enumerable.
+- The inventory covers known classic registry-backed menu registrations, not every modern packaged extension or private provider. Ambiguous registrations remain read-only; additional Windows 11 environment testing is recommended.
 
 
 ## 1.1.9.0 — Windows x64
