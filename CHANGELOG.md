@@ -2,7 +2,7 @@
 
 ## 1.1.9.0 — Windows x64
 
-- Adopt the WinContext Non-Commercial Attribution License (WNCAL) 1.0 instead of the previous permissive MIT terms: mandatory author/repository attribution for permitted reuse and prohibition of resale, paid redistribution, and commercial use without written permission.
+- Adopt the WinContext Non-Commercial Attribution License (WNCAL) 1.0 instead of the previous permissive MIT terms: mandatory author/repository attribution for permitted reuse and prohibition of resale, paid redistribution, and commercial use without written permission. This release package includes the complete license text.
 
 - Add a native **关于 WinContext** window to the manager, showing the product version, WNCAL 1.0 license, and canonical GitHub repository URL.
 - Add an **打开 GitHub 仓库** button in the About window.
