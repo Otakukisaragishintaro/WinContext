@@ -165,6 +165,8 @@ void RefreshList() {
     SendMessageW(g_bulkGroup, CB_RESETCONTENT, 0, 0);
     SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"选择目标分组…"));
     g_bulkParentIds.push_back(L"#unchanged#");
+    SendMessageW(g_bulkGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"不分组（显示在 WinContext 菜单）"));
+    g_bulkParentIds.push_back(L"");
     SendMessageW(g_parentGroup, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"不分组（显示在 WinContext 菜单）"));
     g_parentIds.push_back(L"");
     for (const auto& candidate : g_items) {
@@ -210,6 +212,11 @@ void ShowSelected() {
     SetWindowTextW(g_name, p.name.c_str());
     SetWindowTextW(g_exe, p.executable.c_str());
     const bool builtin = IsBuiltinProfile(p);
+    EnableWindow(g_name, TRUE);
+    EnableWindow(g_exe, !group);
+    EnableWindow(g_args, !builtin);
+    EnableWindow(g_extensions, !group);
+    EnableWindow(g_parentGroup, !group);
     const std::wstring actionDescription = BuiltinActionDescription(p);
     SetWindowTextW(g_args, builtin ? actionDescription.c_str() : p.arguments.c_str());
     EnableWindow(g_args, !builtin);
@@ -394,6 +401,7 @@ void DeleteSelectedProfiles() {
     for (size_t i=0;i<g_items.size();++i) if (!remove[i]) kept.push_back(std::move(g_items[i]));
     g_items = std::move(kept);
     g_selected = g_items.empty() ? -1 : 0;
+    ClearProfileSelection();
     Persist();
     if (g_selected >= 0) ShowSelected();
 }
