@@ -1,3 +1,14 @@
+## Unreleased
+
+- Add classic-menu file suffix restriction visibility and editing through Shell AppliesTo/AQS conditions. Existing file verbs can be inspected and edited when they are supported classic Shell commands; WinContext-created classic menu entries can set the same filter when added.
+- Support compact suffix lists such as .zip;.7z, clearing a restriction, and viewing/editing raw AppliesTo conditions. Suffix filters apply only to the file menu scope, not folder/background/drive scopes.
+
+## Unreleased
+
+- Make legacy-menu quarantine journal-first and recover interrupted operations from preserved registry snapshots.
+- Retain unresolved backups when the live registry key still exists, avoiding destructive guesses after partial registry deletion.
+- Restrict uninstallation certificate cleanup to the exact signer thumbprint shipped with the release; stop removing certificates by shared subject name.
+
 # Changelog
 
 ## 1.2.0.0 — Windows x64

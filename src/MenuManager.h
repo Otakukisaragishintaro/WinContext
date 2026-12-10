@@ -30,9 +30,14 @@ struct MenuEntry {
     std::wstring command;
     std::wstring icon;
     std::wstring backupKey;
+    // Raw Shell AppliesTo AQS condition and its friendly suffix-list form.
+    std::wstring appliesTo;
+    std::wstring fileExtensions;
     DWORD registryView = KEY_WOW64_64KEY;
     bool disabled = false;
     bool canDisable = true;
+    bool canEditExtensionFilter = false;
+    bool extensionFilterSimple = true;
     bool managedByWinContext = false;
 };
 
@@ -46,6 +51,8 @@ struct LegacyMenuSpec {
     std::wstring executable;
     // Supports {selected} and {selected_list}; no arbitrary cmd.exe expansion.
     std::wstring arguments = L"{selected}";
+    // Optional file-only suffix list (.zip;.7z) or a raw AppliesTo AQS condition.
+    std::wstring fileExtensions;
     DWORD itemScopes = LegacyScopeFiles | LegacyScopeFolders;
 };
 
@@ -54,3 +61,5 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries,
 bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& error);
 bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
     std::vector<MenuEntry>& createdEntries, std::wstring& error);
+bool UpdateLegacyMenuEntryExtensionFilter(const MenuEntry& entry,
+    const std::wstring& fileExtensionsOrAqs, std::wstring& error);
