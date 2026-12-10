@@ -140,7 +140,7 @@ jobs:
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.9.0 completes the open-source project documentation and adds an About window with a direct GitHub repository link. It retains the nested-group behavior manually tested in 1.1.8.0.
+            WinContext 1.1.9.0 completes the project documentation and adds an About window with a direct GitHub repository link. It retains the nested-group behavior manually tested in 1.1.8.0.
 
             - Adds a native About window showing WinContext, version 1.1.9.0, the WNCAL 1.0 license, and the canonical GitHub repository URL.
             - Adds an Open GitHub Repository button to the About window.
