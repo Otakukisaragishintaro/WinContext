@@ -27,7 +27,7 @@ The test executable runs before package installation. The script then assembles 
 
 Do not distribute the generated private PFX file. The local build script creates a self-signed test certificate for development.
 
-## Install a CI test package
+## Install a release package
 
 1. Download the current `WinContext-Windows-x64.zip` asset from [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases).
 2. Extract the entire ZIP to a permanent folder.
