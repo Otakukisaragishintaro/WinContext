@@ -140,12 +140,9 @@ static bool GroupHasVisibleChild(IShellItemArray* selection,
     const std::vector<ToolProfile>& profiles, const std::wstring& groupId, unsigned depth = 0) {
     if (depth > 8) return false; // Guard against malformed/cyclic profile hierarchies.
     for (const auto& child : profiles) {
-        if (!child.enabled || child.parentId != groupId || child.name.empty()) continue;
-        if (child.action == L"group") {
-            if (GroupHasVisibleChild(selection, profiles, child.id, depth + 1)) return true;
-        } else if (!child.executable.empty() && SelectionMatchesProfile(selection, child)) {
-            return true;
-        }
+        if (!child.enabled || child.parentId != groupId || child.name.empty() ||
+            child.action == L"group" || child.executable.empty()) continue;
+        if (SelectionMatchesProfile(selection, child)) return true;
     }
     return false;
 }
