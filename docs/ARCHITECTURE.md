@@ -15,7 +15,7 @@ The first implementation stores profiles in a per-user UTF-16 INI file:
 The file contains a [Profiles] Count value and numbered [ProfileN] sections. Each profile stores:
 
 - Id: stable profile identifier.
-- ParentId: optional group profile ID for a leaf command. Empty means a standalone command; groups cannot be nested.
+- ParentId: optional parent group profile ID. Empty means a top-level group or standalone command. Groups may contain groups up to eight logical levels.
 - Action: optional built-in action identifier; `group` creates an executable-free container and `7z-*` values dispatch reviewed archive operations.
 - Name: context-menu title shown to the user.
 - Enabled: whether the profile is active.
@@ -44,7 +44,7 @@ Profiles must declare how multiple selected items are handled. Do not silently d
 ## Explorer integration
 
 - Keep a single packaged IExplorerCommand COM provider.
-- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands. 7-Zip, 7-Zip ZS, and each user-created group are independent registered command roots that enumerate leaf actions directly. Sixteen fixed COM command slots support up to 16 user-created groups. The general WinContext root exposes only standalone custom leaf profiles. LockHunter uses its own direct command root and is excluded from both WinContext and group enumeration.
+- Use one-level IExplorerCommand flyouts only. Windows Explorer does not support a subcommand that itself has subcommands. 7-Zip, 7-Zip ZS, and each top-level user-created group are independent registered command roots. Logical nested groups are recursively traversed in the manager/configuration model, then their enabled leaf actions are flattened into the top-level flyout with a readable path prefix (for example, "Parent / Child / Action"). Sixteen fixed COM command slots support up to 16 top-level user-created groups. The general WinContext root exposes only standalone custom leaf profiles. LockHunter uses its own direct command root and is excluded from both WinContext and group enumeration.
 - Keep GetTitle, GetState, and menu enumeration fast. Read and validate profile data outside latency-sensitive callbacks where possible; cache immutable snapshots and refresh them safely.
 - Register only the shell item types needed by enabled profiles, within the constraints of the manifest schema.
 - Ensure a missing executable disables or clearly reports only its own profile, not the whole Explorer extension.
@@ -64,9 +64,16 @@ The target GUI should provide:
 5. Argument-template editor with token help and a preview of the final command line.
 6. Item-type checkboxes for files, folders, and drives.
 7. Explicit multi-selection mode.
-8. Group creation, group rename, and an ownership selector to move leaf profiles between groups or back to the standalone WinContext root. Groups themselves have no executable path.
+8. Group creation, rename, nesting, and an ownership selector to move leaf profiles or group containers between valid parent groups or back to the top level. The selector excludes the current group and its descendants to prevent cycles. Groups themselves have no executable path.
 9. Import/export and reset-to-preset actions.
 10. Install/update/uninstall controls for the shared extension.
+
+## Group hierarchy invariants
+
+- A non-empty ParentId must resolve to an existing profile whose action is `group`.
+- A group cannot be its own parent and cannot be assigned beneath any of its descendants.
+- The maximum logical group depth is eight. SaveProfiles validates the complete graph before persisting it; invalid or cyclic hierarchies are rejected.
+- Explorer does not receive recursive COM subcommands. The COM provider walks the logical tree and emits only leaf actions in the top-level group's one supported flyout, preserving hierarchy in the display name.
 
 ## Signing and package identity
 
