@@ -88,7 +88,7 @@ jobs:
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "WinContext 1.1.4.0 - Windows x64 installer",
+            "WinContext 1.1.5.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
@@ -120,25 +120,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish WinContext 1.1.4 GitHub Release
+      - name: Publish WinContext 1.1.5 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v1.1.4
-          name: WinContext 1.1.4.0 - Windows x64
+          tag: v1.1.5
+          name: WinContext 1.1.5.0 - Windows x64
           artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: false
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.4.0 adds executable-free group containers, user-defined independent flyout groups, and a direct first-level LockHunter command.
+            WinContext 1.1.5.0 fixes 7-Zip / 7-Zip ZS child executable paths being reduced to bare filenames after configuration reload.
 
             - Keeps LockHunter as a direct first-level Explorer command.
             - Removes target executable paths from 7-Zip / 7-Zip ZS group containers; action profiles own their executables.
             - Adds up to 16 user-created independent flyout groups with profile assignment in the manager.
             - Avoids unsupported nested IExplorerCommand subcommands by registering each group as a separate Explorer root.
-            - Increments the MSIX package version to 1.1.4.0 for reliable in-place upgrades.
+            - Increments the MSIX package version to 1.1.5.0 for reliable in-place upgrades.
             - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
             **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 validation of direct LockHunter and custom group flyouts is still required.
