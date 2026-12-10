@@ -632,19 +632,6 @@ LRESULT CALLBACK MenuInventoryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         MenuControl(hwnd, L"BUTTON", L"关闭", BS_PUSHBUTTON | WS_TABSTOP, 750, 462, 90, 34, IDC_MENU_CLOSE);
         RefreshMenuInventory();
         return 0;
-    case WM_SIZE:
-        LayoutMainWindow(hwnd);
-        return 0;
-    case WM_GETMINMAXINFO: {
-        auto* limits = reinterpret_cast<MINMAXINFO*>(lp);
-        if (limits) {
-            const UINT dpi = GetDpiForWindow(hwnd);
-            const int scale = static_cast<int>(dpi ? dpi : 96);
-            limits->ptMinTrackSize.x = MulDiv(980, scale, 96);
-            limits->ptMinTrackSize.y = MulDiv(740, scale, 96);
-        }
-        return 0;
-    }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_MENU_DISABLE: DisableSelectedMenuEntry(); return 0;
@@ -722,6 +709,19 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         RefreshList();
         if (g_selected >= 0) ShowSelected();
         Status(L"编辑配置后点击“保存修改”。系统菜单管理支持安全隔离与恢复。");
+        return 0;
+    }
+    case WM_SIZE:
+        LayoutMainWindow(hwnd);
+        return 0;
+    case WM_GETMINMAXINFO: {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lp);
+        if (limits) {
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const int scale = static_cast<int>(dpi ? dpi : 96);
+            limits->ptMinTrackSize.x = MulDiv(980, scale, 96);
+            limits->ptMinTrackSize.y = MulDiv(740, scale, 96);
+        }
         return 0;
     }
     case WM_COMMAND:
