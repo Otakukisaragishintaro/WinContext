@@ -22,8 +22,8 @@ enum class CommandScope { General, SevenZip, SevenZipZs };
 
 static bool IsScopeGroup(const ToolProfile& profile, CommandScope scope) {
     if (profile.action != L"group") return false;
-    if (scope == CommandScope::SevenZip) return profile.name == L"7-Zip";
-    if (scope == CommandScope::SevenZipZs) return profile.name == L"7-Zip ZS";
+    if (scope == CommandScope::SevenZip) return profile.id.rfind(L"preset-7zip-group-", 0) == 0;
+    if (scope == CommandScope::SevenZipZs) return profile.id.rfind(L"preset-7zipzs-group-", 0) == 0;
     return false;
 }
 
