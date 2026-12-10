@@ -224,14 +224,26 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
                 return false;
             }
             params = QuoteWindowsArgument(selected);
-        } else if (profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder") {
+        } else if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-test") {
             if (accepted.size() != 1 || !IsArchivePath(selected)) {
                 if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
                 return false;
             }
-            params = L"x " + QuoteWindowsArgument(selected);
-            if (profile.action == L"7z-extract-folder")
-                params += L" " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem);
+            if (profile.action == L"7z-test") {
+                params = L"t " + QuoteWindowsArgument(selected);
+            } else if (profile.action == L"7z-extract-dialog") {
+                params = L"x -ad " + QuoteWindowsArgument(selected);
+            } else {
+                params = L"x " + QuoteWindowsArgument(selected);
+                if (profile.action == L"7z-extract-folder")
+                    params += L" " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem);
+            }
+        } else if (profile.action == L"7z-add-dialog") {
+            std::wstring archive = parent + L"\\";
+            archive += accepted.size() == 1 ? stem : L"压缩包";
+            archive += L".7z";
+            params = L"a -ad " + QuoteWindowsArgument(archive) + L" --";
+            for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
         } else if (profile.action == L"7z-add-7z" || profile.action == L"7z-add-zip") {
             const std::wstring format = profile.action == L"7z-add-zip" ? L"zip" : L"7z";
             std::wstring archive = parent + L"\\";
