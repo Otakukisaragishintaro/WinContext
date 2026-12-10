@@ -137,7 +137,8 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         p.itemTypes = static_cast<DWORD>(GetPrivateProfileIntW(section.c_str(), L"ItemTypes", ProfileFiles | ProfileDirectories, path.c_str()));
         p.enabled = ReadBool(section.c_str(), L"Enabled", true, path);
         p.passSelectionAsList = ReadBool(section.c_str(), L"PassSelectionAsList", false, path);
-        if (!p.id.empty() && !p.name.empty() && !p.executable.empty())
+        const bool isGroup = p.action == L"group";
+        if (!p.id.empty() && !p.name.empty() && (isGroup || !p.executable.empty()))
             profiles.push_back(std::move(p));
     }
 
