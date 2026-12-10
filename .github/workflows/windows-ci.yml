@@ -88,7 +88,7 @@ jobs:
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "WinContext 1.1.6.0 - Windows x64 installer",
+            "WinContext 1.1.7.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
@@ -103,7 +103,7 @@ jobs:
             "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "This build adds multi-selection, batch group assignment (including moving back to the standalone menu), batch enable/disable and batch deletion. It also preserves the selected profile's group after saving instead of briefly resetting the selector.",
+            "This build fixes the batch group selector layout: it now has a visible label, sufficient dropdown height, and a layout that keeps the selector inside the manager window.",
             "Manual Windows 11 validation of the Explorer menu behavior is recommended.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
@@ -120,19 +120,19 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish WinContext 1.1.6 GitHub Release
+      - name: Publish WinContext 1.1.7 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v1.1.6
-          name: WinContext 1.1.6.0 - Windows x64
+          tag: v1.1.7
+          name: WinContext 1.1.7.0 - Windows x64
           artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: false
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.1.6.0 improves profile management with multi-select and batch operations, and fixes the group selector briefly resetting after save.
+            WinContext 1.1.7.0 improves profile management with multi-select and batch operations, and fixes the group selector briefly resetting after save.
 
             - Keeps LockHunter as a direct first-level Explorer command.
             - Removes target executable paths from 7-Zip / 7-Zip ZS group containers; action profiles own their executables.
@@ -141,7 +141,9 @@ jobs:
             - Adds Ctrl / Shift multi-selection, select all / clear selection, batch group assignment, batch enable/disable, and batch deletion.
             - Batch group assignment can move selected profiles into a custom group or back to the standalone WinContext menu.
             - Restores the current profile's group selection after saving so the selector no longer flashes to an empty value.
-            - Increments the MSIX package version to 1.1.6.0 for reliable in-place upgrades.
+            - Corrects the batch group selector control's layout and visibility.
+            - Fixes the batch group dropdown height and positioning, adds a clear label, and keeps the full dropdown within the manager window.
+            - Increments the MSIX package version to 1.1.7.0 for reliable in-place upgrades.
             - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
 
             **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Manual Windows 11 validation is recommended.
