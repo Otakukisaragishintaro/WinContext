@@ -88,7 +88,7 @@ jobs:
           Copy-Item "scripts/Uninstall-Release.ps1" $dist
           Copy-Item "LICENSE" $dist
           $instructions = @(
-            "WinContext - Windows x64 GUI test build",
+            "WinContext 1.1.1.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
@@ -103,7 +103,7 @@ jobs:
             "Third-party application files are never deleted. Supported context-menu registrations can be backed up, removed from the menu, and restored in the manager.",
             "",
             "This is a self-signed test build, not a production-signed installer.",
-            "Windows 11 26H2 runtime behavior has not yet been independently verified.",
+            "Windows 11 26H2 installation and the 7-Zip / 7-Zip ZS extraction flow have been manually verified; other configurations may need testing.",
             "Report results at https://github.com/Otakukisaragishintaro/WinContext/issues"
           ) -join [Environment]::NewLine
           Set-Content -Encoding UTF8 (Join-Path $dist "TEST-INSTRUCTIONS.txt") $instructions
