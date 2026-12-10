@@ -94,17 +94,26 @@ int wmain() {
     childProfile.executable = L"C:\\Tools\\tool.exe";
     childProfile.arguments = L"{selected}";
     childProfile.itemTypes = ProfileFiles;
-    std::vector<ToolProfile> groupProfiles{ groupProfile, childProfile };
+    ToolProfile sevenZipOpen;
+    sevenZipOpen.id = L"test-7zip-open";
+    sevenZipOpen.parentId = groupProfile.id;
+    sevenZipOpen.name = L"Open archive";
+    sevenZipOpen.action = L"7z-open";
+    sevenZipOpen.executable = L"C:\\Program Files\\7-Zip-ZS\\7zFM.exe";
+    sevenZipOpen.itemTypes = ProfileFiles;
+    std::vector<ToolProfile> groupProfiles{ groupProfile, childProfile, sevenZipOpen };
     ok &= Check(SaveProfiles(groupProfiles), L"save executable-free group and child profiles");
     std::vector<ToolProfile> loadedProfiles;
-    ok &= Check(LoadProfiles(loadedProfiles) && loadedProfiles.size() == 2,
+    ok &= Check(LoadProfiles(loadedProfiles) && loadedProfiles.size() == 3,
         L"load executable-free group and child profiles");
-    if (loadedProfiles.size() == 2) {
+    if (loadedProfiles.size() == 3) {
         ok &= Check(loadedProfiles[0].action == L"group" && loadedProfiles[0].executable.empty(),
             L"group container remains executable-free after loading");
         ok &= Check(loadedProfiles[1].parentId == groupProfiles[0].id &&
             loadedProfiles[1].executable == childProfile.executable,
-            L"group child keeps its own executable and parent link");
+            L"ordinary group child keeps its own executable and parent link");
+        ok &= Check(loadedProfiles[2].executable == sevenZipOpen.executable,
+            L"7-Zip child keeps its full executable path when parent group has no executable");
     }
     const std::wstring profilePath = GetProfileStorePath();
     DeleteFileW(profilePath.c_str());
