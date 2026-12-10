@@ -1,13 +1,13 @@
-## Unreleased
+## 1.3.0.0 — Windows x64
 
-- Add classic-menu file suffix restriction visibility and editing through Shell AppliesTo/AQS conditions. Existing file verbs can be inspected and edited when they are supported classic Shell commands; WinContext-created classic menu entries can set the same filter when added.
-- Support compact suffix lists such as .zip;.7z, clearing a restriction, and viewing/editing raw AppliesTo conditions. Suffix filters apply only to the file menu scope, not folder/background/drive scopes.
-
-## Unreleased
-
-- Make legacy-menu quarantine journal-first and recover interrupted operations from preserved registry snapshots.
-- Retain unresolved backups when the live registry key still exists, avoiding destructive guesses after partial registry deletion.
-- Restrict uninstallation certificate cleanup to the exact signer thumbprint shipped with the release; stop removing certificates by shared subject name.
+- Add file suffix restriction visibility and editing to the legacy-menu manager through Shell `AppliesTo` / AQS conditions.
+- Display supported simple suffix lists such as `.zip;.7z`, and expose advanced raw AQS conditions for inspection and editing.
+- Allow suffix restrictions to be configured when creating WinContext-owned classic menu entries. When several target contexts are selected, the condition is written only to the file context.
+- Keep COM handlers, cascades, protected verbs, quarantined entries, and other ambiguous registrations read-only for suffix editing.
+- Make legacy-menu quarantine journal-first, with recovery of interrupted operations when the original key is absent and the registry backup is present. Retain unresolved snapshots rather than making destructive assumptions.
+- Restrict uninstallation certificate cleanup to the exact thumbprint of the certificate bundled beside the release; stop removing certificates based only on a shared subject name.
+- Add native regression coverage for suffix-filter creation, editing, invalid input rejection, clearing, and preservation across quarantine/restore.
+- Update English and Chinese documentation and the release package instructions.
 
 # Changelog
 

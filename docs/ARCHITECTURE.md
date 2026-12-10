@@ -2,7 +2,7 @@
 
 The legacy inventory reads each Shell verb's AppliesTo value. The manager displays the detected file suffix list or the raw AQS condition, and allows editing only for recognized file-association Shell command verbs (not COM handlers, system-protected verbs, or quarantined records). Simple `.zip;.7z` input is converted to a `System.FileExtension` AQS condition; an empty value removes `AppliesTo`. WinContext-created legacy verbs use the same field. When a new verb has more than one target context, the filter is applied only to its file context; folder, background, and drive registrations remain unrestricted. This edits the Shell visibility condition, not the target executable's own file-format support.
 
-## Reliability hardening (in progress)
+## Initial reliability hardening
 
 Legacy-menu quarantine now persists a pending journal record before changing the live registry key. The next inventory pass promotes a pending operation only when the original key is absent and its backup is present. If the original key still exists, WinContext keeps the journal and snapshot for manual inspection rather than assuming the delete was complete; this is intentionally conservative because a recursive registry deletion can be interrupted partway through.
 

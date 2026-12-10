@@ -1,5 +1,3 @@
-> 可靠性改进进行中：旧版菜单隔离先写入待处理日志，再修改注册表；下次扫描会核验并完成可确认的中断事务。无法确认的情况会保留完整备份，不会擅自删除。卸载脚本只按随包证书的 Thumbprint 清理，不再按证书名称批量删除。
-
 # WinContext（中文说明）
 
 **WinContext 是一个 Windows 11 右键菜单扩展管理器，目标是让传统桌面软件也能拥有新版资源管理器的右键入口。**
@@ -13,9 +11,9 @@
 
 用户可以配置菜单名称、程序路径、图标、启动参数和适用对象，而不需要为每个程序分别安装一套 COM 扩展或 MSIX。手动浏览选择 LockHunter 的 EXE，或使用“选目录…”指定其所在文件夹时，管理器会自动查找并识别 `LockHunter.exe`、`LockHunter64.exe` 或 `LockHunterPortable.exe`（包括便携版），预填菜单名称、`{selected}` 参数以及文件、文件夹、磁盘适用范围。
 
-## 当前正式版：1.2.0.0（Windows x64）
+## 当前正式版：1.3.0.0（Windows x64）
 
-1.2.0.0 新增独立的旧版右键菜单管理页面，与新版菜单配置分开管理。
+1.3.0.0 在旧版右键菜单管理中加入文件后缀限制的查看和编辑，同时加强了菜单隔离事务恢复与卸载证书清理。
 
 当前版本已包含：
 - 分组容器也可以选择所属分组，支持将一个分组嵌套在另一个分组中。
@@ -54,6 +52,16 @@
 
 项目自己的签名证书可以用于签署本项目连续版本的 MSIX，但它不是 7-Zip、7-Zip ZS 或其他第三方程序的通用证书，也不会替第三方程序签名。
 
+## 1.3.0.0 新增与修复内容
+
+- 旧版右键菜单列表会显示已设置的文件后缀，例如 `.zip;.7z`；详情页可查看当前后缀限制或高级 AQS 条件。
+- 对能够确认是普通文件关联 Shell 命令的菜单项，提供后缀限制编辑和保存；COM 处理器、级联菜单、受保护项目和已隔离条目保持只读。
+- 新增传统菜单项时也可填写文件后缀限制。即使同时选择文件、文件夹等多个适用范围，限制也只写入文件菜单注册项。
+- 支持清除限制、拒绝无效后缀输入，以及保留高级 `AppliesTo` / AQS 条件。
+- 传统菜单隔离调整为先写入待处理日志再移除注册项；下次扫描会核验可确认的中断操作，不确定时保留完整备份。
+- 卸载时只按随包证书的 Thumbprint 清理，不再按证书 Subject 名称批量清理同名证书。
+- 增加后缀条件创建、编辑、非法输入拒绝、清除和隔离/恢复保留等原生回归测试。
+
 ## 1.2.0.0 新增与修复内容
 
 - 分组容器现在可以设置所属分组，支持分组嵌套。
@@ -90,8 +98,8 @@
 
 ## 当前正式版本
 
-WinContext 1.2.0.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
-- [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.2.0/WinContext-Windows-x64.zip)
+WinContext 1.3.0.0 Windows x64 安装包可从 [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases) 下载。
+- [直接下载 WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.3.0/WinContext-Windows-x64.zip)
 - [项目源码与问题反馈](https://github.com/Otakukisaragishintaro/WinContext)
 - 项目采用 WNCAL 1.0 非商业署名许可证，详见仓库中的 `LICENSE` 文件。任何允许的非商业再利用或再发布都必须注明原作者 **Otakukisaragishintaro** 并链接本仓库；未经事先书面许可，严禁出售、转售、收费分发、捆绑进付费产品或用于其他商业用途。该许可属于源码可见许可证，不是 OSI 认可的开源许可证。
 - 发布 ZIP 包含管理器、MSIX、公开测试证书、安装/卸载脚本、中英文说明和更新日志。

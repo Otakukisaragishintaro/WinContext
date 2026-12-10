@@ -4,7 +4,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.2.0.0-blue)](#current-release)
+[![Version](https://img.shields.io/badge/version-1.3.0.0-blue)](#current-release)
 [![License: WNCAL](https://img.shields.io/badge/License-WNCAL%201.0-orange.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -13,7 +13,7 @@ The project is source-available under a non-commercial attribution license; see 
 
 ## Project status
 
-**The current 1.2.0.0 release adds a native About window with the project version, WNCAL 1.0 license, and a button linking to this GitHub repository. It also completes the project documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested release provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, and the native profile manager. The new dedicated legacy-menu page scans known classic registry registrations, shows their source and command, supports reversible quarantine/restore, and creates new classic Shell verbs for files, folders, folder backgrounds, and drives. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**The current 1.3.0.0 release adds file suffix restriction visibility and editing to the legacy-menu manager through Windows Shell `AppliesTo` / AQS conditions. It supports simple suffix lists such as `.zip;.7z`, advanced conditions, and suffix restrictions on newly created classic menu entries. It also hardens interrupted quarantine recovery and limits uninstaller certificate cleanup to the exact release signer thumbprint.** The release retains the native About window, WNCAL 1.0 license information, the documented nested-group implementation, independent 7-Zip / 7-Zip ZS Explorer flyouts, the general WinContext profile menu, and the classic-menu inventory and reversible quarantine/restore. CI and native regression tests pass; the new suffix-filter UI still needs manual confirmation on representative Windows 11 systems and third-party Shell registrations.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -66,12 +66,12 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.2.0.0 — Windows x64（最新正式版）**
+**WinContext 1.3.0.0 — Windows x64（最新正式版）**
 
-- [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.2.0/WinContext-Windows-x64.zip)
+- [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.3.0/WinContext-Windows-x64.zip)
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - [Source code and issue tracker](https://github.com/Otakukisaragishintaro/WinContext)
-- The manager's **关于** window shows version `1.2.0.0`, the WNCAL 1.0 license, the GitHub repository URL, and an **打开 GitHub 仓库** button.
+- The manager's **关于** window shows version `1.3.0.0`, the WNCAL 1.0 license, the GitHub repository URL, and an **打开 GitHub 仓库** button.
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
 - The 1.1.7.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 user-created groups.

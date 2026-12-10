@@ -93,7 +93,7 @@ jobs:
           Copy-Item "CONTRIBUTING.md" $dist
           Copy-Item "docs" (Join-Path $dist "docs") -Recurse
           $instructions = @(
-            "WinContext 1.2.0.0 - Windows x64 installer",
+            "WinContext 1.3.0.0 - Windows x64 installer",
             "",
             "1. Extract the entire ZIP to a permanent folder.",
             "2. Double-click WinContextManager.exe.",
@@ -127,28 +127,28 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Publish WinContext 1.2.0 GitHub Release
+      - name: Publish WinContext 1.3.0 GitHub Release
         if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
         uses: ncipollo/release-action@v1
         with:
-          tag: v1.2.0
-          name: WinContext 1.2.0.0 - Windows x64
+          tag: v1.3.0
+          name: WinContext 1.3.0.0 - Windows x64
           artifacts: WinContext-Windows-x64.zip
           artifactErrorsFailBuild: true
           generateReleaseNotes: false
           prerelease: false
           makeLatest: true
           body: |
-            WinContext 1.2.0.0 adds a dedicated classic Windows context-menu manager alongside the existing modern WinContext menu configuration.
+            WinContext 1.3.0.0 improves management of classic Windows context-menu registrations and hardens recovery and certificate cleanup.
 
-            - Adds a separate legacy context-menu page in the main GUI with search, filters, registration details, and responsive layout.
-            - Scans known classic Shell registration locations across HKCU/HKLM and 32-bit/64-bit registry views, including common shell roots, file extensions, ProgIDs, SystemFileAssociations, Applications, namespace objects, and context-specific COM handlers.
-            - Supports reversible quarantine and restore by backing up the exact context-specific registration subtree; shared COM classes and third-party application files are not removed.
-            - Adds creation of current-user classic Shell verbs for files, folders, folder backgrounds, and drives, with documented selection argument tokens.
-            - Keeps ambiguous or unsupported registrations read-only. This is not a universal inventory of modern packaged menu providers.
-            - Includes native regression tests for legacy verb creation, selection models, quarantine, and restore.
-            - Retains the modern WinContext profile manager, nested groups, 7-Zip / 7-Zip ZS actions, and LockHunter integration.
+            - Adds file suffix restriction visibility and editing to the legacy-menu manager through the Shell AppliesTo/AQS condition.
+            - Shows the detected suffix list (for example, .zip;.7z) or the raw advanced AQS condition in the legacy inventory and details pane.
+            - Allows supported classic file-association Shell command verbs to be edited; COM handlers, cascades, protected verbs, and quarantined entries remain read-only.
+            - Allows suffix restrictions to be set when creating WinContext-owned classic menu entries. When multiple contexts are selected, the filter is applied only to the file context, not folders, folder backgrounds, or drives.
+            - Makes legacy-menu quarantine journal-first and recovers interrupted operations when the preserved registry snapshot and missing original key can be verified. Ambiguous partial states retain both the journal and backup for inspection.
+            - Restricts uninstaller certificate cleanup to the exact thumbprint of the certificate bundled beside the release. The installer no longer removes certificates solely because they share a subject name.
+            - Retains the modern WinContext profile manager, nested groups, 7-Zip / 7-Zip ZS actions, LockHunter integration, and the separate legacy-menu inventory.
 
-            **Validation:** Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly passed. The legacy page still requires real-world Windows 11 testing across different third-party shell configurations.
+            **Validation:** Windows x64 CI compilation, native regression tests (including suffix-filter create/edit/clear and quarantine/restore preservation), manifest validation, MSIX signing, and package assembly passed. The new suffix-filter UI and behavior still require manual verification on a Windows 11 system with representative third-party Shell registrations.
 
             **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. The MSIX uses the project's self-signed test certificate.
