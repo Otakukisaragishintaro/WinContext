@@ -161,7 +161,8 @@ static bool GroupHasVisibleChild(IShellItemArray* selection,
             if (GroupHasVisibleChild(selection, profiles, child.id, depth + 1)) return true;
             continue;
         }
-        if (!child.executable.empty() && SelectionMatchesProfile(selection, child)) return true;
+        if (!child.executable.empty() && !IsLockHunterProfile(child) &&
+            SelectionMatchesProfile(selection, child)) return true;
     }
     return false;
 }
