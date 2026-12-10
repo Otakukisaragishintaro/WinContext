@@ -2,7 +2,7 @@
 
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.1.2.0-blue)](#current-release)
+[![Version](https://img.shields.io/badge/version-1.1.3.0-blue)](#current-release)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
@@ -11,7 +11,7 @@ The project is evolving from a LockHunter-specific proof of concept into a confi
 
 ## Project status
 
-**Version 1.1.2.0 adds manual LockHunter portable-folder detection on top of the validated 1.1.1.0 baseline; its Windows x64 CI package is being validated.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**Version 1.1.3.0 adds a direct top-level LockHunter command, removing the extra WinContext submenu layer. It builds on the 1.1.2.0 portable-folder detection; final Windows x64 CI validation is in progress.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -55,11 +55,12 @@ A single project-owned package signing certificate can sign successive builds of
 
 ## Current release
 
-**WinContext 1.1.2.0 — Windows x64 (candidate)**
+**WinContext 1.1.3.0 — Windows x64 (candidate)**
 
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
+- The 1.1.3.0 update registers LockHunter as a direct Explorer command, so it appears at the first context-menu level without opening a WinContext submenu.
 - The package version is incremented so Windows can update an installed 1.1.0.0 package rather than rejecting changed contents under the same package identity and version.
 - Download the complete installer ZIP from the Releases page. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
 - This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
