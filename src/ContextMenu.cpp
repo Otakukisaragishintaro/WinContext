@@ -12,6 +12,19 @@
 static std::atomic<long> g_objects{0};
 static const CLSID CLSID_WinContextCommand =
 { 0x6b05a1d2, 0x9d4c, 0x4c1e, { 0xa1, 0x62, 0x7b, 0x5e, 0x39, 0x81, 0x20, 0x43 } };
+static const CLSID CLSID_WinContextSevenZip =
+{ 0x3d8e4f71, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x01 } };
+static const CLSID CLSID_WinContextSevenZipZs =
+{ 0x3d8e4f72, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x02 } };
+
+enum class CommandScope { General, SevenZip, SevenZipZs };
+
+static bool IsScopeGroup(const ToolProfile& profile, CommandScope scope) {
+    if (profile.action != L"group") return false;
+    if (scope == CommandScope::SevenZip) return profile.name == L"7-Zip";
+    if (scope == CommandScope::SevenZipZs) return profile.name == L"7-Zip ZS";
+    return false;
+}
 
 static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfile& profile) {
     if (!selection) return false;
@@ -107,9 +120,10 @@ public:
 class WinContextCommand final : public IExplorerCommand {
     std::atomic<ULONG> refs{1};
     bool root = true;
+    CommandScope scope = CommandScope::General;
     ToolProfile profile;
 public:
-    WinContextCommand() : root(true) { ++g_objects; }
+    explicit WinContextCommand(CommandScope value = CommandScope::General) : root(true), scope(value) { ++g_objects; }
     explicit WinContextCommand(const ToolProfile& value) : root(false), profile(value) { ++g_objects; }
     ~WinContextCommand() { --g_objects; }
 
@@ -131,7 +145,10 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*, LPWSTR* title) override {
         if (!title) return E_POINTER;
-        return SHStrDupW(root ? L"WinContext" : profile.name.c_str(), title);
+        if (!root) return SHStrDupW(profile.name.c_str(), title);
+        const wchar_t* rootTitle = scope == CommandScope::SevenZip ? L"7-Zip"
+            : scope == CommandScope::SevenZipZs ? L"7-Zip ZS" : L"WinContext";
+        return SHStrDupW(rootTitle, title);
     }
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
         if (!icon) return E_POINTER;
@@ -157,17 +174,20 @@ public:
 
         if (root) {
             std::vector<ToolProfile> profiles;
-            if (LoadProfiles(profiles)) {
+            if (!LoadProfiles(profiles)) return S_OK;
+            if (scope == CommandScope::General) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || !p.parentId.empty() || p.executable.empty()) continue;
-                    const bool visible = p.action == L"group"
-                        ? GroupHasVisibleChild(selection, profiles, p.id)
-                        : SelectionMatchesProfile(selection, p);
-                    if (visible) {
+                    if (!p.enabled || !p.parentId.empty() || p.action == L"group" || p.executable.empty()) continue;
+                    if (SelectionMatchesProfile(selection, p)) {
                         *state = ECS_ENABLED;
                         break;
                     }
                 }
+            } else {
+                const auto group = std::find_if(profiles.begin(), profiles.end(),
+                    [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
+                if (group != profiles.end() && GroupHasVisibleChild(selection, profiles, group->id))
+                    *state = ECS_ENABLED;
             }
             return S_OK;
         }
@@ -227,20 +247,34 @@ public:
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = (root || profile.action == L"group") ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (root) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if (!root && profile.action != L"group") return E_NOTIMPL;
+        if (!root) return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
-        const std::wstring parent = root ? std::wstring{} : profile.id;
         std::vector<ToolProfile> visible;
-        for (const auto& p : profiles) {
-            if (p.enabled && p.parentId == parent && !p.name.empty() && !p.executable.empty())
-                visible.push_back(p);
+        if (scope == CommandScope::General) {
+            // General/custom commands are direct leaf entries. Group profiles
+            // are exposed through their own registered command CLSIDs below.
+            for (const auto& p : profiles) {
+                if (p.enabled && p.parentId.empty() && p.action != L"group" &&
+                    !p.name.empty() && !p.executable.empty())
+                    visible.push_back(p);
+            }
+        } else {
+            const auto group = std::find_if(profiles.begin(), profiles.end(),
+                [&](const ToolProfile& p) { return p.enabled && IsScopeGroup(p, scope); });
+            if (group != profiles.end()) {
+                for (const auto& p : profiles) {
+                    if (p.enabled && p.parentId == group->id && p.action != L"group" &&
+                        !p.name.empty() && !p.executable.empty())
+                        visible.push_back(p);
+                }
+            }
         }
         auto* enumerator = new (std::nothrow) ProfileEnumerator(std::move(visible));
         if (!enumerator) return E_OUTOFMEMORY;
@@ -285,7 +319,7 @@ public:
     }
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID riid, void** object) override {
         if (outer) return CLASS_E_NOAGGREGATION;
-        auto* command = new (std::nothrow) WinContextCommand();
+        auto* command = new (std::nothrow) WinContextCommand(scope);
         if (!command) return E_OUTOFMEMORY;
         const HRESULT hr = command->QueryInterface(riid, object);
         command->Release();
@@ -300,8 +334,12 @@ extern "C" BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
 }
 
 extern "C" HRESULT __stdcall LH_DllGetClassObject(REFCLSID clsid, REFIID riid, void** object) {
-    if (!IsEqualCLSID(clsid, CLSID_WinContextCommand)) return CLASS_E_CLASSNOTAVAILABLE;
-    auto* factory = new (std::nothrow) WinContextClassFactory();
+    CommandScope scope;
+    if (IsEqualCLSID(clsid, CLSID_WinContextCommand)) scope = CommandScope::General;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZip)) scope = CommandScope::SevenZip;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZipZs)) scope = CommandScope::SevenZipZs;
+    else return CLASS_E_CLASSNOTAVAILABLE;
+    auto* factory = new (std::nothrow) WinContextClassFactory(scope);
     if (!factory) return E_OUTOFMEMORY;
     const HRESULT hr = factory->QueryInterface(riid, object);
     factory->Release();
