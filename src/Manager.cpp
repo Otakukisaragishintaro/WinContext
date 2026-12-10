@@ -368,6 +368,14 @@ bool AddSingleDetectedPreset(const std::wstring& idPrefix, const std::wstring& n
 }
 
 void QuickAdd() {
+    const auto originalItems = g_items;
+    // Remove only the exact legacy one-click 7-Zip launcher profiles created by
+    // the previous WinContext preset; leave user-created profiles untouched.
+    g_items.erase(std::remove_if(g_items.begin(), g_items.end(), [](const ToolProfile& p) {
+        const bool old7z = p.id.rfind(L"preset-7zip-", 0) == 0 && p.name == L"7-Zip 打开";
+        const bool oldZs = p.id.rfind(L"preset-7zipzs-", 0) == 0 && p.name == L"7-Zip ZS 打开";
+        return old7z || oldZs;
+    }), g_items.end());
     const size_t originalCount = g_items.size();
     bool added = false;
     const DWORD common = ProfileFiles | ProfileDirectories;
@@ -414,20 +422,23 @@ void QuickAdd() {
             if (Persist()) {
                 RunPackageScript(L"Install-Release.ps1");
             } else {
-                g_items.resize(originalCount);
-                g_selected = originalCount ? static_cast<int>(originalCount) - 1 : -1;
+                g_items = originalItems;
+                g_selected = g_items.empty() ? -1 : static_cast<int>(g_items.size()) - 1;
                 RefreshList();
                 if (g_selected >= 0) ShowSelected();
             }
         } else {
-            g_items.resize(originalCount);
-            g_selected = originalCount ? static_cast<int>(originalCount) - 1 : -1;
+            g_items = originalItems;
+            g_selected = g_items.empty() ? -1 : static_cast<int>(g_items.size()) - 1;
             RefreshList();
             if (g_selected >= 0) ShowSelected();
             Status(L"已取消一键配置，未保存新菜单项。");
         }
     } else if (warnings.empty()) {
-        MessageBoxW(g_window,
+        if (g_items.size() != originalItems.size()) {
+            if (Persist()) RunPackageScript(L"Install-Release.ps1");
+            else g_items = originalItems;
+        } else MessageBoxW(g_window,
             L"没有新增配置。可能未检测到安装，也可能这些软件已经添加。\n\n如果软件安装在自定义目录，请使用“添加 / 浏览”手动选择 EXE。",
             L"没有新增配置", MB_ICONINFORMATION);
     }
