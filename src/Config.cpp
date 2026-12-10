@@ -117,6 +117,8 @@ bool LoadProfiles(std::vector<ToolProfile>& profiles) {
         const std::wstring section = L"Profile" + std::to_wstring(i);
         ToolProfile p;
         p.id = ReadString(section.c_str(), L"Id", L"", path);
+        p.parentId = ReadString(section.c_str(), L"ParentId", L"", path);
+        p.action = ReadString(section.c_str(), L"Action", L"", path);
         p.name = ReadString(section.c_str(), L"Name", L"", path);
         p.executable = ReadString(section.c_str(), L"Executable", L"", path);
         p.icon = ReadString(section.c_str(), L"Icon", L"", path);
@@ -144,6 +146,8 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
         const std::wstring section = L"Profile" + std::to_wstring(i);
         const auto& p = profiles[i];
         ok = (WritePrivateProfileStringW(section.c_str(), L"Id", p.id.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"ParentId", p.parentId.c_str(), temp.c_str()) != FALSE) && ok;
+        ok = (WritePrivateProfileStringW(section.c_str(), L"Action", p.action.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Name", p.name.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Executable", p.executable.c_str(), temp.c_str()) != FALSE) && ok;
         ok = (WritePrivateProfileStringW(section.c_str(), L"Icon", p.icon.c_str(), temp.c_str()) != FALSE) && ok;
@@ -158,6 +162,16 @@ bool SaveProfiles(const std::vector<ToolProfile>& profiles) {
         return false;
     }
     return MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+}
+
+bool IsArchivePath(const std::wstring& path) {
+    const size_t dot = path.find_last_of(L'.');
+    if (dot == std::wstring::npos) return false;
+    std::wstring ext = path.substr(dot);
+    for (auto& ch : ext) ch = static_cast<wchar_t>(towlower(ch));
+    static const wchar_t* known[] = { L".7z", L".zip", L".rar", L".tar", L".gz", L".bz2", L".xz", L".wim", L".iso", L".cab", L".arj", L".z", L".lz", L".lzma", L".lzh", L".chm", L".rpm", L".deb", L".vhd", L".vhdx", L".001" };
+    for (const auto* candidate : known) if (ext == candidate) return true;
+    return false;
 }
 
 bool IsProfilePathSupported(const ToolProfile& profile, const std::wstring& path) {
@@ -187,6 +201,65 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
     if (accepted.empty()) {
         if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
         return false;
+    }
+
+    // Built-in 7-Zip / 7-Zip ZS cascading-menu actions. These use the
+    // application's GUI command-line front-end, not a generic "open file" launch.
+    if (profile.action.rfind(L"7z-", 0) == 0) {
+        std::wstring tool = profile.executable;
+        std::wstring params;
+        const auto& selected = accepted.front();
+        const size_t slash = selected.find_last_of(L"\\/");
+        const std::wstring parent = slash == std::wstring::npos ? L"." : selected.substr(0, slash);
+        const std::wstring leaf = slash == std::wstring::npos ? selected : selected.substr(slash + 1);
+        const size_t dot = leaf.find_last_of(L'.');
+        const std::wstring stem = (dot == std::wstring::npos || dot == 0) ? leaf : leaf.substr(0, dot);
+
+        if (profile.action == L"7z-open") {
+            const size_t exeSlash = tool.find_last_of(L"\\/");
+            tool = (exeSlash == std::wstring::npos ? std::wstring{} : tool.substr(0, exeSlash + 1)) + L"7zFM.exe";
+            if (accepted.size() != 1 || !IsArchivePath(selected)) {
+                if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
+                return false;
+            }
+            params = QuoteWindowsArgument(selected);
+        } else if (profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder") {
+            if (accepted.size() != 1 || !IsArchivePath(selected)) {
+                if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
+                return false;
+            }
+            params = L"x " + QuoteWindowsArgument(selected);
+            if (profile.action == L"7z-extract-folder")
+                params += L" " + QuoteWindowsArgument(L"-o" + parent + L"\\" + stem);
+        } else if (profile.action == L"7z-add-7z" || profile.action == L"7z-add-zip") {
+            const std::wstring format = profile.action == L"7z-add-zip" ? L"zip" : L"7z";
+            std::wstring archive = parent + L"\\";
+            archive += accepted.size() == 1 ? stem : L"压缩包";
+            archive += format == L"zip" ? L".zip" : L".7z";
+            params = L"a -t" + format + L" " + QuoteWindowsArgument(archive);
+            for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
+        } else {
+            if (errorCode) *errorCode = ERROR_NOT_SUPPORTED;
+            return false;
+        }
+
+        if (GetFileAttributesW(tool.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            if (errorCode) *errorCode = ERROR_FILE_NOT_FOUND;
+            return false;
+        }
+        SHELLEXECUTEINFOW info{};
+        info.cbSize = sizeof(info);
+        info.fMask = SEE_MASK_FLAG_NO_UI;
+        info.lpVerb = L"open";
+        info.lpFile = tool.c_str();
+        info.lpParameters = params.c_str();
+        info.lpDirectory = parent.c_str();
+        info.nShow = SW_SHOWNORMAL;
+        if (!ShellExecuteExW(&info)) {
+            if (errorCode) *errorCode = GetLastError();
+            return false;
+        }
+        return true;
     }
 
     const bool hasListToken = profile.arguments.find(L"{selected_list}") != std::wstring::npos;
