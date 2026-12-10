@@ -25,6 +25,7 @@ enum : int {
 };
 HWND g_window{}, g_profiles{}, g_name{}, g_exe{}, g_args{}, g_status{};
 HWND g_files{}, g_folders{}, g_drives{}, g_listMode{}, g_extensions{};
+HWND g_title{}, g_labelProfiles{}, g_labelName{}, g_labelExe{}, g_labelArgs{}, g_labelScope{}, g_labelExtensions{};
 std::vector<ToolProfile> g_items;
 int g_selected = -1;
 bool g_loading = false;
@@ -81,6 +82,51 @@ HWND Control(DWORD ex, const wchar_t* cls, const wchar_t* text, DWORD style,
         GetModuleHandleW(nullptr), nullptr);
     SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(GetStockObject(DEFAULT_GUI_FONT)), TRUE);
     return control;
+}
+
+void LayoutMainWindow(HWND hwnd) {
+    if (!hwnd || !IsWindow(g_profiles)) return;
+    RECT client{};
+    GetClientRect(hwnd, &client);
+    const UINT dpi = GetDpiForWindow(hwnd);
+    const auto s = [dpi](int value) { return MulDiv(value, static_cast<int>(dpi ? dpi : 96), 96); };
+    const int width = MulDiv(client.right, 96, static_cast<int>(dpi ? dpi : 96));
+    const int height = MulDiv(client.bottom, 96, static_cast<int>(dpi ? dpi : 96));
+    const int margin = 20;
+    const int leftWidth = 310;
+    const int rightX = 354;
+    const int rightWidth = (std::max)(480, width - rightX - margin);
+    const int listHeight = (std::max)(220, height - 190);
+    auto move = [&](HWND control, int x, int y, int w, int h) {
+        if (control) SetWindowPos(control, nullptr, s(x), s(y), s(w), s(h), SWP_NOZORDER | SWP_NOACTIVATE);
+    };
+    move(g_title, margin, 14, width - margin * 2, 28);
+    move(g_labelProfiles, margin, 50, leftWidth, 22);
+    move(g_profiles, margin, 76, leftWidth, listHeight);
+    move(g_labelName, rightX, 50, rightWidth, 22);
+    move(g_name, rightX, 76, rightWidth, 28);
+    move(g_labelExe, rightX, 116, rightWidth, 22);
+    move(g_exe, rightX, 142, rightWidth - 94, 28);
+    move(GetDlgItem(hwnd, IDC_BROWSE), rightX + rightWidth - 84, 142, 84, 28);
+    move(g_labelArgs, rightX, 184, rightWidth, 34);
+    move(g_args, rightX, 220, rightWidth, 54);
+    move(g_labelScope, rightX, 286, rightWidth, 22);
+    move(g_files, rightX, 312, 70, 26);
+    move(g_folders, rightX + 86, 312, 90, 26);
+    move(g_drives, rightX + 192, 312, 70, 26);
+    move(g_labelExtensions, rightX, 350, rightWidth, 34);
+    move(g_extensions, rightX, 386, rightWidth, 28);
+    move(g_listMode, rightX, 424, rightWidth, 26);
+    move(GetDlgItem(hwnd, IDC_TOGGLE), rightX, 466, 112, 34);
+    move(GetDlgItem(hwnd, IDC_QUICK), rightX + 126, 466, 154, 34);
+    move(GetDlgItem(hwnd, IDC_SCAN), rightX + 294, 466, 170, 34);
+    move(GetDlgItem(hwnd, IDC_INSTALL), rightX, 510, 154, 34);
+    move(GetDlgItem(hwnd, IDC_UNINSTALL), rightX + 166, 510, 116, 34);
+    const int bottomY = height - 58;
+    move(GetDlgItem(hwnd, IDC_ADD), margin, bottomY, 82, 34);
+    move(GetDlgItem(hwnd, IDC_SAVE), margin + 90, bottomY, 100, 34);
+    move(GetDlgItem(hwnd, IDC_DELETE), margin + 198, bottomY, 102, 34);
+    move(g_status, margin, height - 28, width - margin * 2, 22);
 }
 
 void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
@@ -586,6 +632,19 @@ LRESULT CALLBACK MenuInventoryProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         MenuControl(hwnd, L"BUTTON", L"关闭", BS_PUSHBUTTON | WS_TABSTOP, 750, 462, 90, 34, IDC_MENU_CLOSE);
         RefreshMenuInventory();
         return 0;
+    case WM_SIZE:
+        LayoutMainWindow(hwnd);
+        return 0;
+    case WM_GETMINMAXINFO: {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(lp);
+        if (limits) {
+            const UINT dpi = GetDpiForWindow(hwnd);
+            const int scale = static_cast<int>(dpi ? dpi : 96);
+            limits->ptMinTrackSize.x = MulDiv(980, scale, 96);
+            limits->ptMinTrackSize.y = MulDiv(740, scale, 96);
+        }
+        return 0;
+    }
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case IDC_MENU_DISABLE: DisableSelectedMenuEntry(); return 0;
@@ -630,32 +689,33 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_CREATE: {
         g_window = hwnd;
-        Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
-        Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 280, 22, 0);
-        g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 20, 76, 300, 380, IDC_PROFILES);
-        Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 344, 50, 250, 22, 0);
-        g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 344, 76, 500, 26, IDC_NAME);
-        Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 344, 116, 500, 22, 0);
-        g_exe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 344, 142, 405, 26, IDC_EXE);
-        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 760, 142, 84, 26, IDC_BROWSE);
-        Control(0, L"STATIC", L"启动参数模板 / 内置操作说明（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT, 344, 184, 520, 22, 0);
-        g_args = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 344, 210, 500, 26, IDC_ARGS);
-        Control(0, L"STATIC", L"生效范围", SS_LEFT, 344, 254, 200, 22, 0);
-        g_files = Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 280, 70, 24, IDC_FILES);
-        g_folders = Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 430, 280, 90, 24, IDC_FOLDERS);
-        g_drives = Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 536, 280, 70, 24, IDC_DRIVES);
-        Control(0, L"STATIC", L"文件后缀限制（可选；留空表示所有文件；用分号分隔，例如 .zip;.7z;.tar.gz）", SS_LEFT, 344, 312, 520, 22, 0);
-        g_extensions = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 344, 336, 500, 26, IDC_EXTENSIONS);
-        g_listMode = Control(0, L"BUTTON", L"将多选路径作为一个参数列表传递（需使用 {selected_list}）", BS_AUTOCHECKBOX | WS_TABSTOP, 344, 374, 480, 24, IDC_LISTMODE);
-        Control(0, L"BUTTON", L"添加", BS_PUSHBUTTON | WS_TABSTOP, 20, 496, 82, 32, IDC_ADD);
-        Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 496, 100, 32, IDC_SAVE);
-        Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 496, 102, 32, IDC_DELETE);
-        Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 344, 414, 112, 32, IDC_TOGGLE);
-        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 470, 414, 150, 32, IDC_QUICK);
-        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 634, 414, 160, 32, IDC_SCAN);
-        Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 344, 458, 150, 32, IDC_INSTALL);
-        Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 510, 458, 110, 32, IDC_UNINSTALL);
-        g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 556, 820, 24, IDC_STATUS);
+        g_title = Control(0, L"STATIC", L"WinContext — Windows 11 右键菜单管理器", SS_LEFT, 20, 14, 700, 28, 0);
+        g_labelProfiles = Control(0, L"STATIC", L"我的菜单项", SS_LEFT, 20, 50, 310, 22, 0);
+        g_profiles = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP, 20, 76, 310, 500, IDC_PROFILES);
+        g_labelName = Control(0, L"STATIC", L"菜单显示名称", SS_LEFT, 354, 50, 700, 22, 0);
+        g_name = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 76, 700, 28, IDC_NAME);
+        g_labelExe = Control(0, L"STATIC", L"目标 EXE 路径", SS_LEFT, 354, 116, 700, 22, 0);
+        g_exe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 142, 606, 28, IDC_EXE);
+        Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 970, 142, 84, 28, IDC_BROWSE);
+        g_labelArgs = Control(0, L"STATIC", L"启动参数模板 / 内置操作说明（支持 {selected}、{selected_list}、{directory}、{filename}、{extension}）", SS_LEFT | SS_NOPREFIX, 354, 184, 700, 34, 0);
+        g_args = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 354, 220, 700, 54, IDC_ARGS);
+        g_labelScope = Control(0, L"STATIC", L"生效范围", SS_LEFT, 354, 286, 700, 22, 0);
+        g_files = Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 354, 312, 70, 26, IDC_FILES);
+        g_folders = Control(0, L"BUTTON", L"文件夹", BS_AUTOCHECKBOX | WS_TABSTOP, 440, 312, 90, 26, IDC_FOLDERS);
+        g_drives = Control(0, L"BUTTON", L"磁盘", BS_AUTOCHECKBOX | WS_TABSTOP, 546, 312, 70, 26, IDC_DRIVES);
+        g_labelExtensions = Control(0, L"STATIC", L"文件后缀限制（可选；留空表示所有文件；用分号分隔，例如 .zip;.7z;.tar.gz）", SS_LEFT, 354, 350, 700, 34, 0);
+        g_extensions = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 354, 386, 700, 28, IDC_EXTENSIONS);
+        g_listMode = Control(0, L"BUTTON", L"将多选路径作为一个参数列表传递（需使用 {selected_list}）", BS_AUTOCHECKBOX | WS_TABSTOP, 354, 424, 700, 26, IDC_LISTMODE);
+        Control(0, L"BUTTON", L"添加", BS_PUSHBUTTON | WS_TABSTOP, 20, 620, 82, 34, IDC_ADD);
+        Control(0, L"BUTTON", L"保存修改", BS_DEFPUSHBUTTON | WS_TABSTOP, 110, 620, 100, 34, IDC_SAVE);
+        Control(0, L"BUTTON", L"删除配置", BS_PUSHBUTTON | WS_TABSTOP, 218, 620, 102, 34, IDC_DELETE);
+        Control(0, L"BUTTON", L"启用 / 停用", BS_PUSHBUTTON | WS_TABSTOP, 354, 466, 112, 34, IDC_TOGGLE);
+        Control(0, L"BUTTON", L"一键配置常用软件", BS_PUSHBUTTON | WS_TABSTOP, 480, 466, 154, 34, IDC_QUICK);
+        Control(0, L"BUTTON", L"扫描系统右键菜单", BS_PUSHBUTTON | WS_TABSTOP, 648, 466, 170, 34, IDC_SCAN);
+        Control(0, L"BUTTON", L"安装 / 更新扩展", BS_PUSHBUTTON | WS_TABSTOP, 354, 510, 154, 34, IDC_INSTALL);
+        Control(0, L"BUTTON", L"卸载扩展", BS_PUSHBUTTON | WS_TABSTOP, 520, 510, 116, 34, IDC_UNINSTALL);
+        g_status = Control(0, L"STATIC", L"正在读取配置…", SS_LEFT, 20, 700, 1100, 22, IDC_STATUS);
+        LayoutMainWindow(hwnd);
         SendMessageW(g_files, BM_SETCHECK, BST_CHECKED, 0);
         SendMessageW(g_folders, BM_SETCHECK, BST_CHECKED, 0);
         LoadProfiles(g_items);
@@ -689,6 +749,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     INITCOMMONCONTROLSEX controls{ sizeof(controls), ICC_STANDARD_CLASSES };
     InitCommonControlsEx(&controls);
@@ -701,7 +762,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
     RegisterClassW(&wc);
     HWND window = CreateWindowExW(0, wc.lpszClassName, L"WinContext 管理器",
-        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 900, 690,
+        WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 1200, 820,
         nullptr, nullptr, instance, nullptr);
     if (!window) { CoUninitialize(); return 1; }
     ShowWindow(window, show);

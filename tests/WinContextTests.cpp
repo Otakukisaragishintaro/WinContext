@@ -54,6 +54,12 @@ int wmain() {
     ok &= Check(IsProfilePathSupported(extensionProfile, testFile), L"custom compound suffix passes profile scope");
     extensionProfile.fileExtensions.clear();
     ok &= Check(IsProfileFileExtensionAllowed(extensionProfile, testFile), L"empty suffix filter accepts any regular file");
+    extensionProfile.action = L"7z-extract-here";
+    ok &= Check(IsProfilePathSupported(extensionProfile, testFile), L"archive action accepts a recognized archive with default suffix rules");
+    const std::wstring textFile = testFile.substr(0, testFile.size() - 7) + L".txt";
+    ok &= Check(MoveFileW(testFile.c_str(), textFile.c_str()) != FALSE, L"rename test file to ordinary text suffix");
+    ok &= Check(!IsProfilePathSupported(extensionProfile, textFile), L"archive action rejects ordinary TXT files with default suffix rules");
+    ok &= Check(MoveFileW(textFile.c_str(), testFile.c_str()) != FALSE, L"restore archive test file name");
     DeleteFileW(testFile.c_str());
     if (!ok) return 1;
 

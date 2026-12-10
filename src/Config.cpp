@@ -296,7 +296,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
                 tool = siblingTool(L"7z.exe");
                 params = L"t " + QuoteWindowsArgument(selected);
             } else if (profile.action == L"7z-extract-dialog") {
-                params = L"x -ad " + QuoteWindowsArgument(selected);
+                params = L"x " + QuoteWindowsArgument(selected);
             } else {
                 tool = siblingTool(L"7z.exe");
                 params = L"x " + QuoteWindowsArgument(selected);
@@ -307,7 +307,7 @@ bool LaunchProfile(const ToolProfile& profile, const std::vector<std::wstring>& 
             std::wstring archive = parent + L"\\";
             archive += accepted.size() == 1 ? stem : L"压缩包";
             archive += L".7z";
-            params = L"a -ad " + QuoteWindowsArgument(archive) + L" --";
+            params = L"a -ad -saa " + QuoteWindowsArgument(archive) + L" --";
             for (const auto& path : accepted) params += L" " + QuoteWindowsArgument(path);
         } else if (profile.action == L"7z-add-7z" || profile.action == L"7z-add-zip") {
             const std::wstring format = profile.action == L"7z-add-zip" ? L"zip" : L"7z";

@@ -22,18 +22,22 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
         if (FAILED(selection->GetItemAt(i, &item)) || !item) return false;
         PWSTR path = nullptr;
         const HRESULT pathResult = item->GetDisplayName(SIGDN_FILESYSPATH, &path);
-        SFGAOF attributes = 0;
-        const HRESULT attributeResult = item->GetAttributes(SFGAO_FOLDER, &attributes);
         item->Release();
-        if (FAILED(pathResult) || !path || FAILED(attributeResult)) {
+        if (FAILED(pathResult) || !path) {
             if (path) CoTaskMemFree(path);
             return false;
         }
+        const DWORD fileAttributes = GetFileAttributesW(path);
+        if (fileAttributes == INVALID_FILE_ATTRIBUTES) {
+            CoTaskMemFree(path);
+            return false;
+        }
         const bool isDrive = PathIsRootW(path) != FALSE;
-        const bool isFolder = (attributes & SFGAO_FOLDER) != 0;
-        // Evaluate the suffix while the filesystem path is still alive.
-        // The old order freed this buffer first, causing undefined behavior and
-        // intermittent hiding of archive actions (including ZIP extraction).
+        // Do not use SFGAO_FOLDER to classify filesystem files: Windows may
+        // expose ZIP and other compressed files as Shell folders/containers.
+        // The filesystem attribute is authoritative for file-vs-directory
+        // menu scope and prevents ZIP files being mistaken for directories.
+        const bool isFolder = !isDrive && (fileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
         const bool extensionMatches = isDrive || isFolder || IsProfileFileExtensionAllowed(profile, path);
         CoTaskMemFree(path);
         const bool supported = isDrive ? ((profile.itemTypes & ProfileDrives) != 0)
@@ -42,6 +46,20 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
         if (!supported || !extensionMatches) return false;
     }
     return true;
+}
+
+static bool GroupHasVisibleChild(IShellItemArray* selection,
+    const std::vector<ToolProfile>& profiles, const std::wstring& groupId, unsigned depth = 0) {
+    if (depth > 8) return false; // Guard against malformed/cyclic profile hierarchies.
+    for (const auto& child : profiles) {
+        if (!child.enabled || child.parentId != groupId || child.name.empty()) continue;
+        if (child.action == L"group") {
+            if (GroupHasVisibleChild(selection, profiles, child.id, depth + 1)) return true;
+        } else if (!child.executable.empty() && SelectionMatchesProfile(selection, child)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 class WinContextCommand;
@@ -141,8 +159,11 @@ public:
             std::vector<ToolProfile> profiles;
             if (LoadProfiles(profiles)) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || p.parentId.size() != 0 || p.executable.empty()) continue;
-                    if (SelectionMatchesProfile(selection, p)) {
+                    if (!p.enabled || !p.parentId.empty() || p.executable.empty()) continue;
+                    const bool visible = p.action == L"group"
+                        ? GroupHasVisibleChild(selection, profiles, p.id)
+                        : SelectionMatchesProfile(selection, p);
+                    if (visible) {
                         *state = ECS_ENABLED;
                         break;
                     }
@@ -151,8 +172,14 @@ public:
             return S_OK;
         }
 
-        if (profile.enabled && !profile.executable.empty() &&
-            SelectionMatchesProfile(selection, profile)) {
+        if (profile.enabled && !profile.executable.empty()) {
+            if (profile.action == L"group") {
+                std::vector<ToolProfile> profiles;
+                if (LoadProfiles(profiles) && GroupHasVisibleChild(selection, profiles, profile.id))
+                    *state = ECS_ENABLED;
+                return S_OK;
+            }
+            if (SelectionMatchesProfile(selection, profile)) {
             bool actionMatches = true;
             if (profile.action == L"7z-extract-dialog" || profile.action == L"7z-extract-here" || profile.action == L"7z-extract-folder" || profile.action == L"7z-test" || profile.action == L"7z-open") {
                 DWORD selectedCount = 0;
@@ -167,6 +194,7 @@ public:
                 }
             }
             if (actionMatches) *state = ECS_ENABLED;
+            }
         }
         return S_OK;
     }
