@@ -1,4 +1,6 @@
 #pragma once
+// Public interface for the manager's system-menu inventory. Disabling an entry
+// means reversible quarantine, never uninstalling the target application.
 #include <string>
 #include <vector>
 
