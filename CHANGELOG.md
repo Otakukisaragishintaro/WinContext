@@ -5,7 +5,8 @@
 - Allow group containers to select a parent group and support nested group hierarchies.
 - Display the current parent group when editing a group container.
 - Exclude a group itself and all of its descendants from its parent-group choices.
-- Render nested group containers recursively through Explorer command submenus, with a maximum supported depth of eight.
+- Display descendant leaf actions in the top-level group's single Explorer flyout, prefixing each item with its full nested group path; avoid unsupported nested IExplorerCommand submenus.
+- Limit logical group hierarchy depth to eight while preserving the full parent path in manager selectors and menu labels.
 - Reject missing parent groups, self-parenting, cyclic hierarchies, and unsupported nesting depth when saving profiles.
 - Extend batch group assignment to group containers while skipping moves that would create cycles.
 - Add native regression tests for nested group persistence and cycle rejection.
