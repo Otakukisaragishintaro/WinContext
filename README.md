@@ -5,15 +5,15 @@
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
 [![Version](https://img.shields.io/badge/version-1.1.9.0-blue)](#current-release)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: WNCAL](https://img.shields.io/badge/License-WNCAL%201.0-orange.svg)](LICENSE)
 
 **WinContext is a Windows 11 context-menu extension manager for bringing classic desktop tools into the modern File Explorer menu.**
 
-The project began as a LockHunter-specific proof of concept and has evolved into a configurable platform for tools that lack a native Windows 11 first-layer context-menu entry. Examples include classic 7-Zip builds, 7-Zip ZS, LockHunter Portable, image utilities, developer tools, and user-defined executables.
+The project is source-available under a non-commercial attribution license; see [LICENSE](LICENSE). Any permitted reuse must credit Otakukisaragishintaro and link to this repository. Resale and commercial use are prohibited without prior written permission. The project began as a LockHunter-specific proof of concept and has evolved into a configurable platform for tools that lack a native Windows 11 first-layer context-menu entry. Examples include classic 7-Zip builds, 7-Zip ZS, LockHunter Portable, image utilities, developer tools, and user-defined executables.
 
 ## Project status
 
-**Version 1.1.9.0 adds a native About window with the project version, MIT license, and a button linking to this GitHub repository. It also completes the open-source documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
+**Version 1.1.9.0 adds a native About window with the project version, WNCAL 1.0 license, and a button linking to this GitHub repository. It also completes the open-source documentation and release bundle. The nested-group implementation from 1.1.8.0 has been manually tested and confirmed working: group containers can select parent groups, invalid cycles are rejected, and nested leaf actions are displayed with their full group path in the supported single-level Explorer flyout.** The tested build provides independent one-level 7-Zip and 7-Zip ZS Explorer flyouts, archive creation and extraction actions, archive testing/opening, the general WinContext profile menu, a native profile manager, and reversible management of supported classic context-menu registrations. Manual testing has confirmed that the updated package installs and that the 7-Zip / 7-Zip ZS extraction flow works. Other actions and less common third-party shell configurations remain subject to environment-specific testing.
 
 The package identity is intentionally retained to support upgrading the old LockHunter-only package. The new installer preserves the old LockHunter path and migrates it into a profile on first load. The new uninstaller preserves user profiles and registry quarantine records.
 
@@ -62,7 +62,7 @@ A single project-owned package signing certificate can sign successive builds of
 - [Build and validation](docs/BUILD.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
-- [MIT License](LICENSE)
+- [WNCAL 1.0 license](LICENSE)
 
 ## Current release
 
@@ -71,17 +71,17 @@ A single project-owned package signing certificate can sign successive builds of
 - [Download WinContext-Windows-x64.zip](https://github.com/Otakukisaragishintaro/WinContext/releases/download/v1.1.9/WinContext-Windows-x64.zip)
 - [GitHub Releases](https://github.com/Otakukisaragishintaro/WinContext/releases)
 - [Source code and issue tracker](https://github.com/Otakukisaragishintaro/WinContext)
-- The manager's **关于** window shows version `1.1.9.0`, the MIT license, the GitHub repository URL, and an **打开 GitHub 仓库** button.
+- The manager's **关于** window shows version `1.1.9.0`, the WNCAL 1.0 license, the GitHub repository URL, and an **打开 GitHub 仓库** button.
 - The 1.1.1.0 baseline fixes the unsupported nested Explorer submenu layout by registering 7-Zip and 7-Zip ZS as independent one-level flyouts.
 - The 1.1.2.0 update adds direct folder selection and automatic profile defaults for LockHunter portable copies.
 - The 1.1.7.0 update keeps LockHunter as a direct Explorer command, removes target EXE paths from group containers, and lets users create up to 16 user-created groups.
 - The 1.1.8.0 update allows group containers to be nested. The manager displays each group's current parent, excludes itself and its descendants from valid parent choices, and supports up to eight logical group levels, displayed as path-prefixed leaf entries inside the top-level group's single Explorer flyout. Batch group assignment also supports group containers and skips cycle-forming moves.
 - Version 1.1.5.0 fixed a configuration reload regression that reduced child action EXE paths to bare filenames; a regression test covers the 7zFM.exe case.
 - Version 1.1.7.0 fixes the batch group selector layout and visibility. Version 1.1.6.0 adds multi-select profile management (Ctrl / Shift, select all, clear selection), batch group assignment, batch enable/disable and batch deletion. Saving a profile restores its group selector immediately.
-- Download the complete installer ZIP from the Releases page. It includes the manager, MSIX, public test certificate, support scripts, MIT license, English and Chinese README files, and changelog. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
+- Download the complete installer ZIP from the Releases page. It includes the manager, MSIX, public test certificate, support scripts, WNCAL 1.0 license, English and Chinese README files, and changelog. Extract it to a permanent folder and keep the manager, MSIX, certificate, and support scripts together.
 - This is a community test-signed MSIX package. Follow the installer prompts to trust the included project certificate.
 
-The historical v0.1.4 release is a LockHunter-only prototype and is not the current installer. The current project is open source under the MIT License; see `LICENSE` and `CONTRIBUTING.md`.
+The historical v0.1.4 release is a LockHunter-only prototype and is not the current installer. The current source is available under the WinContext Non-Commercial Attribution License (WNCAL) 1.0. Permitted reuse must credit Otakukisaragishintaro and link to this repository. Resale, paid redistribution, and commercial use are prohibited without prior written permission. This is source-available software, not an OSI-approved open-source license. See `LICENSE`.
 
 ## Development roadmap
 
