@@ -1,5 +1,7 @@
 # WinContext
 
+[简体中文说明](docs/README.zh-CN.md) · [Architecture](docs/ARCHITECTURE.md) · [Build guide](docs/BUILD.md) · [Contributing](CONTRIBUTING.md)
+
 [![Windows 11](https://img.shields.io/badge/Windows-11-0078D4?logo=windows11&logoColor=white)](https://www.microsoft.com/windows)
 [![Architecture](https://img.shields.io/badge/architecture-x64-informational)](#requirements)
 [![Version](https://img.shields.io/badge/version-1.1.9.0-blue)](#current-release)
