@@ -16,6 +16,7 @@ struct ToolProfile {
     std::wstring id;
     // ParentId references a group profile. Groups may contain groups (maximum
     // logical depth: eight); SaveProfiles rejects missing parents and cycles.
+    std::wstring parentId;
     std::wstring action;   // empty=ordinary executable, group=container, 7z-*=built-in archive operation.
     std::wstring name;
     std::wstring executable;
