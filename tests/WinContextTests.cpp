@@ -253,6 +253,73 @@ int wmain() {
     }
 
     RegDeleteTreeW(HKEY_CURRENT_USER, root.c_str());
+
+    // Exercise the new classic-menu creation path using the test executable as
+    // the temporary target. The test verifies shell macro expansion, inventory
+    // discovery, and the same backup/restore flow used by foreign registrations.
+    wchar_t selfPath[32768]{};
+    const DWORD selfLength = GetModuleFileNameW(nullptr, selfPath, _countof(selfPath));
+    LegacyMenuSpec legacySpec;
+    legacySpec.name = L"WinContext Classic Add Test";
+    legacySpec.executable = selfLength && selfLength < _countof(selfPath) ? selfPath : L"";
+    legacySpec.arguments = L"--open {selected}";
+    legacySpec.itemScopes = LegacyScopeFiles | LegacyScopeFolders;
+    std::vector<MenuEntry> createdLegacy;
+    ok &= Check(AddLegacyMenuEntry(legacySpec, createdLegacy, error) && createdLegacy.size() == 2,
+        L"create a classic shell menu item in multiple contexts");
+    bool legacyVisible = false;
+    MenuEntry legacyActive;
+    if (!createdLegacy.empty()) {
+        std::vector<MenuEntry> inventory;
+        EnumerateMenuEntries(inventory);
+        for (const auto& item : inventory) {
+            if (item.managedByWinContext && item.displayName == legacySpec.name &&
+                item.parentPath == createdLegacy.front().parentPath &&
+                item.keyName == createdLegacy.front().keyName && !item.disabled) {
+                legacyVisible = true;
+                legacyActive = item;
+                break;
+            }
+        }
+    }
+    ok &= Check(legacyVisible, L"new classic shell menu appears in the legacy inventory");
+    if (legacyVisible) {
+        HKEY commandKey{};
+        wchar_t commandValue[4096]{};
+        DWORD commandBytes = sizeof(commandValue), commandType = 0;
+        const std::wstring commandPath = legacyActive.parentPath + L"\\" + legacyActive.keyName + L"\\command";
+        const bool canReadCommand =
+            RegOpenKeyExW(HKEY_CURRENT_USER, commandPath.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &commandKey) == ERROR_SUCCESS &&
+            RegQueryValueExW(commandKey, nullptr, nullptr, &commandType,
+                reinterpret_cast<BYTE*>(commandValue), &commandBytes) == ERROR_SUCCESS;
+        if (commandKey) RegCloseKey(commandKey);
+        ok &= Check(canReadCommand && std::wstring(commandValue).find(L"\"%1\"") != std::wstring::npos,
+            L"classic command substitutes the selected item safely");
+
+        ok &= Check(SetMenuEntryDisabled(legacyActive, true, error),
+            L"quarantine the newly created classic menu");
+        std::vector<MenuEntry> afterDisable;
+        EnumerateMenuEntries(afterDisable);
+        auto disabledLegacy = std::find_if(afterDisable.begin(), afterDisable.end(),
+            [&](const MenuEntry& item) {
+                return item.disabled && item.hive == legacyActive.hive &&
+                    item.parentPath == legacyActive.parentPath &&
+                    item.originalKeyName == legacyActive.keyName;
+            });
+        ok &= Check(disabledLegacy != afterDisable.end(),
+            L"new classic menu quarantine is recorded for restoration");
+        if (disabledLegacy != afterDisable.end())
+            ok &= Check(SetMenuEntryDisabled(*disabledLegacy, false, error),
+                L"restore a quarantined newly created classic menu");
+        for (const auto& item : createdLegacy)
+            RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
+        if (disabledLegacy != afterDisable.end() && !disabledLegacy->backupKey.empty())
+            RegDeleteTreeW(HKEY_CURRENT_USER, disabledLegacy->backupKey.c_str());
+    }
+    for (const auto& item : createdLegacy)
+        RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
+
     if (!ok) return 6;
     std::wcout << L"WinContext tests passed.\n";
     return 0;
