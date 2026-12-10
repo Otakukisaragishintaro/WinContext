@@ -174,6 +174,22 @@ void LayoutMainWindow(HWND hwnd) {
     move(GetDlgItem(hwnd, IDC_DELETE), margin + 198, bottomY, 102, 34);
     move(GetDlgItem(hwnd, IDC_ADD_GROUP), margin + 310, bottomY, 110, 34);
     move(g_status, margin, height - 28, width - margin * 2, 22);
+
+    // The legacy page is laid out independently; keep the inventory and detail
+    // panes usable when the user resizes the manager window.
+    const int legacyListWidth = (std::max)(360, (width - 70) / 2);
+    const int legacyDetailsX = margin + legacyListWidth + 20;
+    const int legacyDetailsWidth = (std::max)(300, width - legacyDetailsX - margin);
+    const int browseX = width - margin - 90;
+    move(g_legacySearch, 72, 80, 330, 28);
+    move(g_legacyFilter, 418, 80, 230, 180);
+    move(g_legacyList, margin, 116, legacyListWidth, 330);
+    move(g_legacyDetails, legacyDetailsX, 116, legacyDetailsWidth, 330);
+    move(g_legacyName, 90, 528, 300, 28);
+    move(g_legacyExe, 480, 528, (std::max)(180, browseX - 490), 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_BROWSE), browseX, 528, 90, 28);
+    move(g_legacyArgs, 90, 568, width - 110, 28);
+    move(g_legacyStatus, margin, height - 28, width - margin * 2, 22);
 }
 
 void Status(const std::wstring& text) { SetWindowTextW(g_status, text.c_str()); }
