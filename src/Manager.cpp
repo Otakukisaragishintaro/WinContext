@@ -535,14 +535,15 @@ bool AddSevenZipPreset(const std::wstring& idPrefix, const std::wstring& name,
 
     const std::wstring& exe = valid.front();
     const bool exists = std::any_of(g_items.begin(), g_items.end(), [&](const ToolProfile& p) {
-        return p.action == L"group" && _wcsicmp(p.executable.c_str(), exe.c_str()) == 0 && p.name == name;
+        return p.action == L"group" && p.id.rfind(idPrefix + L"group-", 0) == 0 && p.name == name;
     });
     if (exists) return false;
 
     ToolProfile group;
     group.id = idPrefix + L"group-" + std::to_wstring(GetTickCount64());
     group.name = name;
-    group.executable = exe;
+    // A group is a pure menu container. Every action stores its own executable.
+    group.executable.clear();
     group.action = L"group";
     group.itemTypes = itemTypes;
     g_items.push_back(group);
