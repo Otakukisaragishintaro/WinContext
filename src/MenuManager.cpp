@@ -7,6 +7,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <shlwapi.h>
+#include <shlobj.h>
 #include <objbase.h>
 #include <algorithm>
 #include <cwctype>
@@ -238,6 +239,18 @@ void WriteStringValue(HKEY key, const wchar_t* name, const std::wstring& value, 
         static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
 }
 
+void WriteDwordValue(HKEY key, const wchar_t* name, DWORD value, LONG& result) {
+    if (result != ERROR_SUCCESS) return;
+    result = RegSetValueExW(key, name, 0, REG_DWORD,
+        reinterpret_cast<const BYTE*>(&value), sizeof(value));
+}
+
+void NotifyShellAssociationChanged() {
+    // Ask Explorer to rebuild association-dependent menu state after a registry
+    // verb is created, quarantined, or restored.
+    SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+}
+
 void AppendUnique(std::vector<MenuEntry>& entries, MenuEntry&& entry) {
     // Some Software\\Classes paths are shared by both WOW64 views. Do not
     // show the same registry node twice when all identifying values match;
@@ -411,6 +424,41 @@ void ScanApplicationMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
     RegCloseKey(root);
 }
 
+void ScanDynamicChildMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
+    const wchar_t* rootPath, const wchar_t* context,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
+    HKEY root{};
+    if (RegOpenKeyExW(hive, rootPath, 0, KEY_READ | ViewFlag(view), &root) != ERROR_SUCCESS) return;
+    for (DWORD i = 0; entries.size() < kMaxEntries; ++i) {
+        wchar_t name[512]{};
+        DWORD length = _countof(name);
+        const LONG result = RegEnumKeyExW(root, i, name, &length, nullptr, nullptr, nullptr, nullptr);
+        if (result == ERROR_NO_MORE_ITEMS) break;
+        if (result != ERROR_SUCCESS || wcschr(name, L'\\') || wcschr(name, L'/')) continue;
+        const std::wstring base = std::wstring(rootPath) + L"\\" + name;
+        const std::wstring shell = base + L"\\shell";
+        const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
+        const std::wstring description = std::wstring(context) + L"：" + name;
+        ScanKey(hive, hiveName, shell.c_str(), description.c_str(), view, entries, summary);
+        ScanKey(hive, hiveName, handlers.c_str(), (description + L" COM 处理器").c_str(), view, entries, summary);
+    }
+    RegCloseKey(root);
+}
+
+void ScanNetworkTypeMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
+    ScanDynamicChildMenus(hive, hiveName, view,
+        L"Software\\Classes\\Network\\Type", L"网络类型", entries, summary);
+}
+
+void ScanClsidObjectMenus(HKEY hive, const wchar_t* hiveName, DWORD view,
+    std::vector<MenuEntry>& entries, MenuInventorySummary* summary) {
+    // Shell object verbs may be attached directly to CLSID-based namespace
+    // objects instead of predefined Shell object names or file ProgIDs.
+    ScanDynamicChildMenus(hive, hiveName, view,
+        L"Software\\Classes\\CLSID", L"CLSID Shell 对象", entries, summary);
+}
+
 void AppendDisabled(std::vector<MenuEntry>& entries) {
     for (const auto& r : LoadJournal()) {
         if (r.restored) continue;
@@ -430,7 +478,7 @@ void AppendDisabled(std::vector<MenuEntry>& entries) {
     }
 }
 
-std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, std::wstring& error) {
+std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, bool folderBackground, std::wstring& error) {
     if (spec.arguments.find(L'\r') != std::wstring::npos ||
         spec.arguments.find(L'\n') != std::wstring::npos ||
         spec.arguments.find(L'%') != std::wstring::npos) {
@@ -442,11 +490,16 @@ std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, std::wstring& error)
         error = L"参数模板必须包含 {selected} 或 {selected_list}，否则无法把选中的文件传给程序。";
         return {};
     }
+    if (folderBackground && spec.arguments.find(L"{selected_list}") != std::wstring::npos) {
+        error = L"文件夹空白处没有文件多选列表；请为该适用范围使用 {selected}，它会被映射为当前目录。";
+        return {};
+    }
     std::wstring args = spec.arguments;
     size_t pos = 0;
+    const wchar_t* selectedMacro = folderBackground ? L"\"%V\"" : L"\"%1\"";
     while ((pos = args.find(L"{selected}", pos)) != std::wstring::npos) {
-        args.replace(pos, 10, L"\"%1\"");
-        pos += 4;
+        args.replace(pos, 10, selectedMacro);
+        pos += wcslen(selectedMacro);
     }
     pos = 0;
     while ((pos = args.find(L"{selected_list}", pos)) != std::wstring::npos) {
@@ -461,7 +514,8 @@ std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, std::wstring& error)
 }
 
 bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& keyName,
-    const LegacyMenuSpec& spec, const std::wstring& command, std::wstring& error) {
+    const LegacyMenuSpec& spec, const std::wstring& command, bool folderBackground,
+    std::wstring& error) {
     const std::wstring fullPath = parentPath + L"\\" + keyName;
     HKEY entry{}, commandKey{};
     DWORD disposition = 0;
@@ -478,6 +532,16 @@ bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& key
         WriteStringValue(entry, L"MUIVerb", spec.name, result);
         WriteStringValue(entry, L"Icon", spec.executable, result);
         WriteStringValue(entry, kOwnerValue, kOwnerId, result);
+        const bool listMode = spec.arguments.find(L"{selected_list}") != std::wstring::npos;
+        WriteStringValue(entry, L"MultiSelectModel",
+            folderBackground ? L"Single" : (listMode ? L"Player" : L"Document"), result);
+        if (folderBackground) {
+            // Explorer passes the current directory as %V for a background
+            // verb. Mark it as an implied selection and avoid inheriting a
+            // working directory from an object that was not clicked.
+            WriteStringValue(entry, L"NoWorkingDirectory", L"", result);
+            WriteDwordValue(entry, L"ImpliedSelectionModel", 1, result);
+        }
         if (result == ERROR_SUCCESS) {
             result = RegCreateKeyExW(entry, L"command", 0, nullptr, REG_OPTION_NON_VOLATILE,
                 KEY_SET_VALUE | KEY_WOW64_64KEY, nullptr, &commandKey, nullptr);
@@ -509,13 +573,25 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries, MenuInventorySummary*
         { L"Software\\Classes\\Drive\\shell", L"磁盘" },
         { L"Software\\Classes\\Folder\\shell", L"文件夹对象" },
         { L"Software\\Classes\\DesktopBackground\\shell", L"桌面空白处" },
+        { L"Software\\Classes\\Network\\shell", L"网络位置" },
+        { L"Software\\Classes\\NetShare\\shell", L"网络共享" },
+        { L"Software\\Classes\\NetServer\\shell", L"网络服务器" },
+        { L"Software\\Classes\\Printers\\shell", L"打印机" },
+        { L"Software\\Classes\\AudioCD\\shell", L"音频 CD" },
+        { L"Software\\Classes\\DVD\\shell", L"DVD" },
+        { L"Software\\Classes\\LibraryFolder\\shell", L"库文件夹" },
+        { L"Software\\Classes\\LibraryFolder\\Background\\shell", L"库文件夹空白处" },
         { L"Software\\Classes\\*\\shellex\\ContextMenuHandlers", L"所有文件 COM 处理器" },
         { L"Software\\Classes\\AllFilesystemObjects\\shellex\\ContextMenuHandlers", L"文件/文件夹 COM 处理器" },
         { L"Software\\Classes\\Directory\\shellex\\ContextMenuHandlers", L"文件夹 COM 处理器" },
         { L"Software\\Classes\\Drive\\shellex\\ContextMenuHandlers", L"磁盘 COM 处理器" },
         { L"Software\\Classes\\Directory\\Background\\shellex\\ContextMenuHandlers", L"文件夹背景 COM 处理器" },
         { L"Software\\Classes\\Folder\\shellex\\ContextMenuHandlers", L"文件夹对象 COM 处理器" },
-        { L"Software\\Classes\\DesktopBackground\\shellex\\ContextMenuHandlers", L"桌面 COM 处理器" }
+        { L"Software\\Classes\\DesktopBackground\\shellex\\ContextMenuHandlers", L"桌面 COM 处理器" },
+        { L"Software\\Classes\\Network\\shellex\\ContextMenuHandlers", L"网络位置 COM 处理器" },
+        { L"Software\\Classes\\NetShare\\shellex\\ContextMenuHandlers", L"网络共享 COM 处理器" },
+        { L"Software\\Classes\\NetServer\\shellex\\ContextMenuHandlers", L"网络服务器 COM 处理器" },
+        { L"Software\\Classes\\LibraryFolder\\shellex\\ContextMenuHandlers", L"库文件夹 COM 处理器" }
     };
     const struct Hive { HKEY handle; const wchar_t* name; } hives[] = {
         { HKEY_CURRENT_USER, L"HKCU" }, { HKEY_LOCAL_MACHINE, L"HKLM" }
@@ -530,6 +606,8 @@ bool EnumerateMenuEntries(std::vector<MenuEntry>& entries, MenuInventorySummary*
             if (entries.size() < kMaxEntries) ScanExtensionKeys(hive.handle, hive.name, view, entries, summary);
             if (entries.size() < kMaxEntries) ScanSystemFileAssociationMenus(hive.handle, hive.name, view, entries, summary);
             if (entries.size() < kMaxEntries) ScanApplicationMenus(hive.handle, hive.name, view, entries, summary);
+            if (entries.size() < kMaxEntries) ScanNetworkTypeMenus(hive.handle, hive.name, view, entries, summary);
+            if (entries.size() < kMaxEntries) ScanClsidObjectMenus(hive.handle, hive.name, view, entries, summary);
         }
     }
     if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
@@ -619,6 +697,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
             return false;
         }
         RegCloseKey(parent);
+        NotifyShellAssociationChanged();
         return true;
     }
 
@@ -681,6 +760,7 @@ bool SetMenuEntryDisabled(const MenuEntry& entry, bool disabled, std::wstring& e
         return false;
     }
     RegCloseKey(parent);
+    NotifyShellAssociationChanged();
     return true;
 }
 
@@ -694,9 +774,6 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
         error = L"请填写菜单名称、有效的 EXE 路径，并至少选择一种适用范围。";
         return false;
     }
-    const std::wstring command = BuildLegacyCommand(spec, error);
-    if (command.empty()) return false;
-
     const std::wstring keyName = std::wstring(kManagedPrefix) + NewGuidToken();
     if (keyName == kManagedPrefix) {
         error = L"无法生成唯一的菜单注册标识。";
@@ -717,7 +794,15 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
     std::vector<MenuEntry> created;
     for (const auto& scope : scopes) {
         if ((spec.itemScopes & scope.flag) == 0) continue;
-        if (!CreateLegacyEntryAt(scope.path, keyName, spec, command, error)) {
+        const bool folderBackground = scope.flag == LegacyScopeDirectoryBackground;
+        const std::wstring command = BuildLegacyCommand(spec, folderBackground, error);
+        if (command.empty()) {
+            for (const auto& item : created)
+                RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
+            createdEntries.clear();
+            return false;
+        }
+        if (!CreateLegacyEntryAt(scope.path, keyName, spec, command, folderBackground, error)) {
             for (const auto& item : created)
                 RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
             createdEntries.clear();
@@ -739,5 +824,6 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
         created.push_back(std::move(item));
     }
     createdEntries = std::move(created);
+    if (!createdEntries.empty()) NotifyShellAssociationChanged();
     return !createdEntries.empty();
 }
