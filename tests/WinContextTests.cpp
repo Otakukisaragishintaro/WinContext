@@ -316,6 +316,7 @@ int wmain() {
     legacySpec.name = L"WinContext Classic Add Test";
     legacySpec.executable = selfLength && selfLength < _countof(selfPath) ? selfPath : L"";
     legacySpec.arguments = L"--open {selected}";
+    legacySpec.fileExtensions = L".zip;.7z";
     legacySpec.itemScopes = LegacyScopeFiles | LegacyScopeFolders | LegacyScopeDirectoryBackground;
     std::vector<MenuEntry> createdLegacy;
     ok &= Check(AddLegacyMenuEntry(legacySpec, createdLegacy, error) && createdLegacy.size() == 3,
@@ -337,6 +338,58 @@ int wmain() {
     }
     ok &= Check(legacyVisible, L"new classic shell menu appears in the legacy inventory");
     if (legacyVisible) {
+        ok &= Check(legacyActive.extensionFilterSimple &&
+            legacyActive.fileExtensions == L".zip;.7z" &&
+            legacyActive.appliesTo == L"System.FileExtension:=\".zip\" OR System.FileExtension:=\".7z\""
+            && legacyActive.canEditExtensionFilter,
+            L"new file verb stores and exposes its AppliesTo suffix condition");
+        const auto folderCreated = std::find_if(createdLegacy.begin(), createdLegacy.end(),
+            [](const MenuEntry& item) { return item.parentPath == L"Software\\Classes\\Directory\\shell"; });
+        const auto backgroundCreated = std::find_if(createdLegacy.begin(), createdLegacy.end(),
+            [](const MenuEntry& item) { return item.parentPath == L"Software\\Classes\\Directory\\Background\\shell"; });
+        ok &= Check(folderCreated != createdLegacy.end() && folderCreated->appliesTo.empty() &&
+            backgroundCreated != createdLegacy.end() && backgroundCreated->appliesTo.empty(),
+            L"file extension conditions are not copied to folder/background contexts");
+        std::wstring extensionError;
+        ok &= Check(UpdateLegacyMenuEntryExtensionFilter(legacyActive, L".rar;.7z", extensionError),
+            L"edit the created file menu's extension filter");
+        std::vector<MenuEntry> updatedExtensionInventory;
+        EnumerateMenuEntries(updatedExtensionInventory);
+        const auto updatedExtension = std::find_if(updatedExtensionInventory.begin(), updatedExtensionInventory.end(),
+            [&](const MenuEntry& item) {
+                return !item.disabled && item.hive == legacyActive.hive &&
+                    item.parentPath == legacyActive.parentPath && item.keyName == legacyActive.keyName;
+            });
+        ok &= Check(updatedExtension != updatedExtensionInventory.end() &&
+            updatedExtension->fileExtensions == L".rar;.7z",
+            L"edited suffix restriction is read back from the registry");
+        if (updatedExtension != updatedExtensionInventory.end()) legacyActive = *updatedExtension;
+        ok &= Check(!UpdateLegacyMenuEntryExtensionFilter(legacyActive, L"zip;*.invalid?", extensionError),
+            L"reject malformed file suffix restrictions");
+        std::vector<MenuEntry> afterInvalidExtension;
+        EnumerateMenuEntries(afterInvalidExtension);
+        const auto unchangedExtension = std::find_if(afterInvalidExtension.begin(), afterInvalidExtension.end(),
+            [&](const MenuEntry& item) {
+                return !item.disabled && item.parentPath == legacyActive.parentPath &&
+                    item.keyName == legacyActive.keyName;
+            });
+        ok &= Check(unchangedExtension != afterInvalidExtension.end() &&
+            unchangedExtension->fileExtensions == L".rar;.7z",
+            L"invalid suffix input leaves the existing registry condition unchanged");
+        ok &= Check(UpdateLegacyMenuEntryExtensionFilter(legacyActive, L"", extensionError),
+            L"clear the suffix restriction from a legacy verb");
+        std::vector<MenuEntry> clearedExtensionInventory;
+        EnumerateMenuEntries(clearedExtensionInventory);
+        const auto clearedExtension = std::find_if(clearedExtensionInventory.begin(), clearedExtensionInventory.end(),
+            [&](const MenuEntry& item) {
+                return !item.disabled && item.parentPath == legacyActive.parentPath &&
+                    item.keyName == legacyActive.keyName;
+            });
+        ok &= Check(clearedExtension != clearedExtensionInventory.end() &&
+            clearedExtension->appliesTo.empty(),
+            L"clearing suffix restrictions removes the AppliesTo value");
+        ok &= Check(UpdateLegacyMenuEntryExtensionFilter(legacyActive, L".rar;.7z", extensionError),
+            L"restore suffix restriction after clear test");
         HKEY commandKey{};
         wchar_t commandValue[4096]{};
         DWORD commandBytes = sizeof(commandValue), commandType = 0;
@@ -455,11 +508,25 @@ int wmain() {
         ok &= Check(disabledLegacy != afterDisable.end(),
             L"new classic menu quarantine is recorded for restoration");
         if (disabledLegacy != afterDisable.end())
+            ok &= Check(disabledLegacy->fileExtensions == L".rar;.7z",
+                L"quarantine backup retains the edited AppliesTo suffix condition");
+        if (disabledLegacy != afterDisable.end())
             ok &= Check(disabledLegacy->managedByWinContext,
                 L"quarantined WinContext menu retains its ownership marker in the journal");
-        if (disabledLegacy != afterDisable.end())
+        if (disabledLegacy != afterDisable.end()) {
             ok &= Check(SetMenuEntryDisabled(*disabledLegacy, false, error),
                 L"restore a quarantined newly created classic menu");
+            std::vector<MenuEntry> restoredExtensionInventory;
+            EnumerateMenuEntries(restoredExtensionInventory);
+            const auto restoredExtension = std::find_if(restoredExtensionInventory.begin(), restoredExtensionInventory.end(),
+                [&](const MenuEntry& item) {
+                    return !item.disabled && item.hive == legacyActive.hive &&
+                        item.parentPath == legacyActive.parentPath && item.keyName == legacyActive.keyName;
+                });
+            ok &= Check(restoredExtension != restoredExtensionInventory.end() &&
+                restoredExtension->fileExtensions == L".rar;.7z",
+                L"restore preserves the edited AppliesTo suffix condition");
+        }
         for (const auto& item : createdLegacy)
             RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
         if (disabledLegacy != afterDisable.end() && !disabledLegacy->backupKey.empty())

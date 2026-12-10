@@ -281,6 +281,103 @@ std::wstring ReadStringValue(HKEY key, const wchar_t* valueName) {
     return buffer.data();
 }
 
+std::wstring TrimWide(const std::wstring& value) {
+    size_t first = 0, last = value.size();
+    while (first < last && iswspace(value[first])) ++first;
+    while (last > first && iswspace(value[last - 1])) --last;
+    return value.substr(first, last - first);
+}
+
+bool IsSimpleExtensionToken(const std::wstring& value) {
+    if (value.size() < 2 || value[0] != L'.') return false;
+    for (size_t i = 1; i < value.size(); ++i) {
+        const wchar_t ch = value[i];
+        if (!(iswalnum(ch) || ch == L'_' || ch == L'-' || ch == L'+')) return false;
+    }
+    return true;
+}
+
+bool BuildAppliesToCondition(const std::wstring& input, std::wstring& appliesTo,
+    std::wstring& error) {
+    appliesTo.clear();
+    error.clear();
+    const std::wstring trimmed = TrimWide(input);
+    if (trimmed.empty()) return true;
+    if (trimmed.back() == L';') {
+        error = L"后缀列表不能以分号结尾。";
+        return false;
+    }
+    if (trimmed.size() > 2048 || trimmed.find_first_of(L"\r\n") != std::wstring::npos) {
+        error = L"后缀限制或 AQS 条件过长，或包含换行符。";
+        return false;
+    }
+
+    // Allow an explicit raw AQS condition for advanced entries. It is stored
+    // as REG_SZ and evaluated by Shell; it is never executed as a command.
+    if (trimmed.find(L"System.") != std::wstring::npos && trimmed.find(L':') != std::wstring::npos) {
+        appliesTo = trimmed;
+        return true;
+    }
+
+    std::vector<std::wstring> extensions;
+    size_t start = 0;
+    while (start < trimmed.size()) {
+        const size_t separator = trimmed.find(L';', start);
+        std::wstring token = TrimWide(trimmed.substr(start,
+            separator == std::wstring::npos ? std::wstring::npos : separator - start));
+        if (token.rfind(L"*.", 0) == 0) token.erase(0, 1);
+        if (!IsSimpleExtensionToken(token)) {
+            error = L"扩展名格式无效。请使用 .zip;.7z 这样的后缀列表，或填写 System.FileExtension: 等 AQS 条件。";
+            return false;
+        }
+        if (std::none_of(extensions.begin(), extensions.end(), [&](const std::wstring& existing) {
+            return _wcsicmp(existing.c_str(), token.c_str()) == 0;
+        })) extensions.push_back(std::move(token));
+        if (extensions.size() > 32) {
+            error = L"一次最多限制 32 种文件扩展名。";
+            return false;
+        }
+        if (separator == std::wstring::npos) break;
+        start = separator + 1;
+    }
+    for (const auto& extension : extensions) {
+        if (!appliesTo.empty()) appliesTo += L" OR ";
+        appliesTo += L"System.FileExtension:=\"" + extension + L"\"";
+    }
+    return true;
+}
+
+bool ParseAppliesToExtensionList(const std::wstring& appliesTo, std::wstring& extensions) {
+    extensions.clear();
+    if (appliesTo.empty()) return true;
+    std::wstring expression;
+    expression.reserve(appliesTo.size());
+    for (wchar_t ch : appliesTo) if (ch != L'(' && ch != L')') expression += ch;
+    size_t start = 0;
+    while (start < expression.size()) {
+        const size_t separator = expression.find(L" OR ", start);
+        const std::wstring clause = TrimWide(expression.substr(start,
+            separator == std::wstring::npos ? std::wstring::npos : separator - start));
+        const wchar_t prefix[] = L"System.FileExtension:=";
+        if (clause.size() <= _countof(prefix) - 1 ||
+            _wcsnicmp(clause.c_str(), prefix, _countof(prefix) - 1) != 0) return false;
+        std::wstring value = TrimWide(clause.substr(_countof(prefix) - 1));
+        if (value.size() < 3 || value.front() != L'"' || value.back() != L'"') return false;
+        value = value.substr(1, value.size() - 2);
+        if (!IsSimpleExtensionToken(value)) return false;
+        if (!extensions.empty()) extensions += L";";
+        extensions += value;
+        if (separator == std::wstring::npos) break;
+        start = separator + 4;
+    }
+    return true;
+}
+
+void PopulateExtensionMetadata(MenuEntry& entry) {
+    entry.extensionFilterSimple = ParseAppliesToExtensionList(entry.appliesTo, entry.fileExtensions);
+    if (!entry.extensionFilterSimple) entry.fileExtensions.clear();
+}
+
 void WriteStringValue(HKEY key, const wchar_t* name, const std::wstring& value, LONG& result) {
     if (result != ERROR_SUCCESS) return;
     result = RegSetValueExW(key, name, 0, REG_SZ,
@@ -308,7 +405,8 @@ void AppendUnique(std::vector<MenuEntry>& entries, MenuEntry&& entry) {
         return current.hive == entry.hive &&
             current.parentPath == entry.parentPath && current.keyName == entry.keyName &&
             current.displayName == entry.displayName && current.command == entry.command &&
-            current.icon == entry.icon && current.registryType == entry.registryType;
+            current.icon == entry.icon && current.registryType == entry.registryType &&
+            current.appliesTo == entry.appliesTo;
     });
     if (duplicate == entries.end() && entries.size() < kMaxEntries)
         entries.push_back(std::move(entry));
@@ -345,11 +443,15 @@ void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
         entry.context = context;
         entry.registryView = registryView;
         entry.icon = ReadStringValue(child, L"Icon");
+        entry.appliesTo = ReadStringValue(child, L"AppliesTo");
+        PopulateExtensionMetadata(entry);
         entry.managedByWinContext = ReadStringValue(child, kOwnerValue) == kOwnerId;
 
         HKEY commandKey{};
+        bool hasShellCommand = false;
         if (RegOpenKeyExW(child, L"command", 0, KEY_READ | ViewFlag(registryView), &commandKey) == ERROR_SUCCESS) {
             entry.command = ReadStringValue(commandKey, nullptr);
+            hasShellCommand = !entry.command.empty();
             RegCloseKey(commandKey);
         }
         if (entry.command.empty()) entry.command = ReadStringValue(child, nullptr);
@@ -358,11 +460,12 @@ void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
             L"ExplorerCommandHandler", L"DelegateExecute",
             L"ExtendedSubCommandsKey", L"CommandStateHandler"
         };
-        bool hasExplorerHandler = false, hasCascade = false;
+        bool hasExplorerHandler = false, hasCascade = false, hasStateHandler = false;
         for (const auto* valueName : handlerValues) {
             const auto value = ReadStringValue(child, valueName);
             if (value.empty()) continue;
             if (_wcsicmp(valueName, L"ExtendedSubCommandsKey") == 0) hasCascade = true;
+            if (_wcsicmp(valueName, L"CommandStateHandler") == 0) hasStateHandler = true;
             if (_wcsicmp(valueName, L"ExplorerCommandHandler") == 0 ||
                 _wcsicmp(valueName, L"DelegateExecute") == 0) hasExplorerHandler = true;
             if (!entry.command.empty()) entry.command += L" | ";
@@ -384,6 +487,16 @@ void ScanKey(HKEY hive, const wchar_t* hiveName, const wchar_t* parentPath,
             entry.registryType = L"未知 Shell 注册项";
             entry.canDisable = false;
         }
+        const bool fileAssociationContext =
+            _wcsicmp(context, L"所有文件") == 0 ||
+            _wcsicmp(context, L"文件扩展名") == 0 ||
+            _wcsicmp(context, L"系统文件类型") == 0 ||
+            _wcsicmp(context, L"应用程序关联菜单") == 0 ||
+            wcsncmp(context, L"ProgID：", 7) == 0;
+        entry.canEditExtensionFilter = EndsWithInsensitive(std::wstring(parentPath), L"\\shell") &&
+            fileAssociationContext && hasShellCommand &&
+            !hasExplorerHandler && !hasCascade && !hasStateHandler &&
+            !IsProtectedVerb(entry.keyName);
         RegCloseKey(child);
         AppendUnique(entries, std::move(entry));
     }
@@ -523,6 +636,13 @@ void AppendDisabled(std::vector<MenuEntry>& entries) {
             : L"已隔离（备份可恢复）";
         e.backupKey = r.backup;
         e.registryView = r.registryView;
+        HKEY backup{};
+        if (RegOpenKeyExW(HKEY_CURRENT_USER, r.backup.c_str(), 0,
+                KEY_READ | KEY_WOW64_64KEY, &backup) == ERROR_SUCCESS) {
+            e.appliesTo = ReadStringValue(backup, L"AppliesTo");
+            RegCloseKey(backup);
+        }
+        PopulateExtensionMetadata(e);
         e.managedByWinContext = r.managedByWinContext;
         e.disabled = true;
         e.canDisable = false;
@@ -567,7 +687,7 @@ std::wstring BuildLegacyCommand(const LegacyMenuSpec& spec, bool folderBackgroun
 
 bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& keyName,
     const LegacyMenuSpec& spec, const std::wstring& command, bool folderBackground,
-    std::wstring& error) {
+    const std::wstring& appliesTo, std::wstring& error) {
     const std::wstring fullPath = parentPath + L"\\" + keyName;
     HKEY entry{}, commandKey{};
     DWORD disposition = 0;
@@ -584,6 +704,7 @@ bool CreateLegacyEntryAt(const std::wstring& parentPath, const std::wstring& key
         WriteStringValue(entry, L"MUIVerb", spec.name, result);
         WriteStringValue(entry, L"Icon", spec.executable, result);
         WriteStringValue(entry, kOwnerValue, kOwnerId, result);
+        if (!appliesTo.empty()) WriteStringValue(entry, L"AppliesTo", appliesTo, result);
         const bool listMode = spec.arguments.find(L"{selected_list}") != std::wstring::npos;
         WriteStringValue(entry, L"MultiSelectModel",
             folderBackground ? L"Single" : (listMode ? L"Player" : L"Document"), result);
@@ -848,6 +969,12 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
         error = L"请填写菜单名称、有效的 EXE 路径，并至少选择一种适用范围。";
         return false;
     }
+    std::wstring appliesTo;
+    if (!BuildAppliesToCondition(spec.fileExtensions, appliesTo, error)) return false;
+    if (!appliesTo.empty() && (spec.itemScopes & LegacyScopeFiles) == 0) {
+        error = L"文件扩展名限制只能应用于“文件右键”范围；请同时选择文件右键，或清空限制。";
+        return false;
+    }
     const std::wstring keyName = std::wstring(kManagedPrefix) + NewGuidToken();
     if (keyName == kManagedPrefix) {
         error = L"无法生成唯一的菜单注册标识。";
@@ -876,7 +1003,8 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
             createdEntries.clear();
             return false;
         }
-        if (!CreateLegacyEntryAt(scope.path, keyName, spec, command, folderBackground, error)) {
+        const std::wstring scopeAppliesTo = scope.flag == LegacyScopeFiles ? appliesTo : L"";
+        if (!CreateLegacyEntryAt(scope.path, keyName, spec, command, folderBackground, scopeAppliesTo, error)) {
             for (const auto& item : created)
                 RegDeleteTreeW(HKEY_CURRENT_USER, (item.parentPath + L"\\" + item.keyName).c_str());
             createdEntries.clear();
@@ -892,12 +1020,75 @@ bool AddLegacyMenuEntry(const LegacyMenuSpec& spec,
         item.registryType = L"WinContext 创建的传统 Shell 命令";
         item.command = command;
         item.icon = spec.executable;
+        item.appliesTo = scopeAppliesTo;
+        PopulateExtensionMetadata(item);
         item.registryView = KEY_WOW64_64KEY;
         item.canDisable = true;
+        item.canEditExtensionFilter = !folderBackground && scope.flag == LegacyScopeFiles;
         item.managedByWinContext = true;
         created.push_back(std::move(item));
     }
     createdEntries = std::move(created);
     if (!createdEntries.empty()) NotifyShellAssociationChanged();
     return !createdEntries.empty();
+}
+
+
+bool UpdateLegacyMenuEntryExtensionFilter(const MenuEntry& entry,
+    const std::wstring& fileExtensionsOrAqs, std::wstring& error) {
+    error.clear();
+    if (entry.disabled || !entry.canEditExtensionFilter || !IsAllowedParent(entry.parentPath) ||
+        !EndsWithInsensitive(entry.parentPath, L"\\shell") ||
+        entry.keyName.empty() || entry.keyName.find_first_of(L"\\/") != std::wstring::npos ||
+        (entry.hive != L"HKCU" && entry.hive != L"HKLM") ||
+        IsProtectedVerb(entry.keyName)) {
+        error = L"所选项目不是可编辑的传统 Shell 菜单动词。COM 处理器、系统保护动词和已隔离项目不能在这里修改。";
+        return false;
+    }
+    std::wstring appliesTo;
+    if (!BuildAppliesToCondition(fileExtensionsOrAqs, appliesTo, error)) return false;
+
+    HKEY key{};
+    const std::wstring fullPath = entry.parentPath + L"\\" + entry.keyName;
+    const LONG openResult = RegOpenKeyExW(GetHive(entry.hive), fullPath.c_str(), 0,
+        KEY_QUERY_VALUE | KEY_SET_VALUE | ViewFlag(entry.registryView), &key);
+    if (openResult != ERROR_SUCCESS) {
+        error = openResult == ERROR_ACCESS_DENIED
+            ? L"没有权限修改此注册项。HKLM 菜单需要以管理员身份重新打开 WinContext。"
+            : L"菜单注册项已不存在或无法打开，请刷新扫描后重试。";
+        return false;
+    }
+
+    // Revalidate the command after opening the key. A menu could have been
+    // replaced by another installer after the inventory was scanned.
+    HKEY commandKey{};
+    std::wstring currentCommand;
+    if (RegOpenKeyExW(key, L"command", 0, KEY_READ | ViewFlag(entry.registryView),
+            &commandKey) == ERROR_SUCCESS) {
+        currentCommand = ReadStringValue(commandKey, nullptr);
+        RegCloseKey(commandKey);
+    }
+    if (currentCommand.empty()) currentCommand = ReadStringValue(key, nullptr);
+    if (currentCommand.empty() || currentCommand != entry.command) {
+        RegCloseKey(key);
+        error = L"菜单命令已发生变化。为避免修改其他程序新注册的项目，请刷新扫描后再试。";
+        return false;
+    }
+
+    LONG result = ERROR_SUCCESS;
+    if (appliesTo.empty()) {
+        result = RegDeleteValueW(key, L"AppliesTo");
+        if (result == ERROR_FILE_NOT_FOUND) result = ERROR_SUCCESS;
+    } else {
+        result = RegSetValueExW(key, L"AppliesTo", 0, REG_SZ,
+            reinterpret_cast<const BYTE*>(appliesTo.c_str()),
+            static_cast<DWORD>((appliesTo.size() + 1) * sizeof(wchar_t)));
+    }
+    RegCloseKey(key);
+    if (result != ERROR_SUCCESS) {
+        error = L"写入 AppliesTo 条件失败，错误代码：" + std::to_wstring(result);
+        return false;
+    }
+    NotifyShellAssociationChanged();
+    return true;
 }

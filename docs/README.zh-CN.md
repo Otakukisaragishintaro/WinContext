@@ -122,6 +122,8 @@ https://github.com/Otakukisaragishintaro/WinContext
 - 扫描 HKCU / HKLM 的 `Software\\Classes`，覆盖 32 位和 64 位注册表视图。
 - 识别文件、文件夹、文件夹空白处、磁盘、桌面、网络对象、网络共享、网络服务器、打印机、光盘、库文件夹等 Shell 上下文；同时扫描扩展名与解析后的文件类型 ProgID、SystemFileAssociations、Applications、Network\\Type、CLSID 命名空间对象和经典 `ContextMenuHandlers` 注册。
 - 支持搜索、类型筛选、查看菜单命令、注册表位置、图标和来源。
+- 读取传统 Shell 动词的 `AppliesTo` 条件，在详情区显示当前文件后缀限制；可编辑受支持的文件关联 Shell 命令。支持 `.zip;.7z` 形式的后缀列表，也支持直接查看和编辑高级 AQS 条件；留空可清除限制。COM 处理器、系统保护动词及已隔离条目不会开放原地编辑。
+- 新增传统菜单项时可以填写文件后缀限制；多个适用范围同时选择时，限制只写入“文件右键”注册项，不影响文件夹、空白处和磁盘菜单。
 - 对支持的注册项先备份完整子树，再隔离对应上下文注册项；可从备份恢复，避免覆盖后来重新创建的同名项。
 - 提供新增传统菜单项表单，可设置名称、EXE、参数及文件/文件夹/文件夹空白处/磁盘适用范围。新建项目写入当前用户 HKCU，并带有 WinContext 所有权标记；单项和多选模式分别写入 Shell 要求的 `MultiSelectModel`。文件夹空白处的 `{selected}` 会映射为当前目录 `%V`，不允许把空白处当作文件多选列表。
 

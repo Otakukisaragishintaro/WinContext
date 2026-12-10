@@ -38,7 +38,8 @@ enum : int {
     IDC_LEGACY_RESTORE = 2207, IDC_LEGACY_ELEVATE = 2208,
     IDC_LEGACY_NAME = 2209, IDC_LEGACY_EXE = 2210, IDC_LEGACY_ARGS = 2211,
     IDC_LEGACY_BROWSE = 2212, IDC_LEGACY_FILES = 2213, IDC_LEGACY_FOLDERS = 2214,
-    IDC_LEGACY_BACKGROUND = 2215, IDC_LEGACY_DRIVES = 2216, IDC_LEGACY_ADD = 2217
+    IDC_LEGACY_BACKGROUND = 2215, IDC_LEGACY_DRIVES = 2216, IDC_LEGACY_ADD = 2217,
+    IDC_LEGACY_EXT_EDIT = 2218, IDC_LEGACY_EXT_APPLY = 2219, IDC_LEGACY_EXT_ADD = 2220
 };
 // Keep this display version aligned with Package/AppxManifest.xml and the Git tag.
 constexpr wchar_t kWinContextVersion[] = L"1.2.0.0";
@@ -57,9 +58,11 @@ bool g_buildingLegacyPage = false;
 bool g_legacyPageActive = false;
 HWND g_legacySearch{}, g_legacyFilter{}, g_legacyList{}, g_legacyDetails{}, g_legacyStatus{};
 HWND g_legacyName{}, g_legacyExe{}, g_legacyArgs{};
+HWND g_legacyExtensionEdit{}, g_legacyExtensionAdd{};
 HWND g_legacyIntro{}, g_legacySearchLabel{}, g_legacySectionTitle{};
 HWND g_legacyNameLabel{}, g_legacyExeLabel{}, g_legacyArgsLabel{}, g_legacyArgsHint{};
 HWND g_legacyScopeLabel{}, g_legacyAddHint{};
+HWND g_legacyExtensionLabel{}, g_legacyExtensionAddLabel{}, g_legacyExtensionAddHint{};
 std::vector<MenuEntry> g_systemEntries;
 std::vector<size_t> g_visibleMenuEntryIndices;
 MenuInventorySummary g_inventorySummary{};
@@ -187,6 +190,8 @@ void LayoutMainWindow(HWND hwnd) {
     const int legacyListWidth = (std::max)(360, (width - 70) / 2);
     const int legacyDetailsX = margin + legacyListWidth + 20;
     const int legacyDetailsWidth = (std::max)(300, width - legacyDetailsX - margin);
+    const int detailsTextHeight = (std::max)(84, legacyListHeight - 62);
+    const int extensionRowY = 116 + detailsTextHeight + 6;
     const int actionY = sectionY - 36;
     const int availableWidth = (std::max)(600, width - margin * 2);
     const int nameWidth = (std::max)(250, availableWidth / 3);
@@ -199,7 +204,10 @@ void LayoutMainWindow(HWND hwnd) {
     move(g_legacySearch, 72, 80, 330, 28);
     move(g_legacyFilter, 418, 80, 230, 180);
     move(g_legacyList, margin, 116, legacyListWidth, legacyListHeight);
-    move(g_legacyDetails, legacyDetailsX, 116, legacyDetailsWidth, legacyListHeight);
+    move(g_legacyDetails, legacyDetailsX, 116, legacyDetailsWidth, detailsTextHeight);
+    move(g_legacyExtensionLabel, legacyDetailsX, extensionRowY + 2, 88, 22);
+    move(g_legacyExtensionEdit, legacyDetailsX + 92, extensionRowY, legacyDetailsWidth - 174, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_EXT_APPLY), legacyDetailsX + legacyDetailsWidth - 76, extensionRowY, 76, 28);
 
     move(GetDlgItem(hwnd, IDC_LEGACY_REFRESH), margin, actionY, 100, 30);
     move(GetDlgItem(hwnd, IDC_LEGACY_DISABLE), margin + 112, actionY, 178, 30);
@@ -217,14 +225,18 @@ void LayoutMainWindow(HWND hwnd) {
     move(g_legacyArgsHint, margin + 112, sectionY + 88, width - margin * 2 - 112, 20);
     move(g_legacyArgs, margin, sectionY + 110, width - margin * 2, 30);
 
-    move(g_legacyScopeLabel, margin, sectionY + 150, 90, 22);
-    move(GetDlgItem(hwnd, IDC_LEGACY_FILES), margin + 94, sectionY + 148, 76, 28);
-    move(GetDlgItem(hwnd, IDC_LEGACY_FOLDERS), margin + 178, sectionY + 148, 92, 28);
-    move(GetDlgItem(hwnd, IDC_LEGACY_BACKGROUND), margin + 278, sectionY + 148, 142, 28);
-    move(GetDlgItem(hwnd, IDC_LEGACY_DRIVES), margin + 428, sectionY + 148, 76, 28);
+    move(g_legacyExtensionAddLabel, margin, sectionY + 148, 260, 20);
+    move(g_legacyExtensionAdd, margin, sectionY + 170, 390, 28);
+    move(g_legacyExtensionAddHint, margin + 402, sectionY + 174, width - margin * 2 - 402, 22);
 
-    move(g_legacyAddHint, margin, sectionY + 192, width - margin * 2 - 190, 34);
-    move(GetDlgItem(hwnd, IDC_LEGACY_ADD), width - margin - 176, sectionY + 190, 176, 36);
+    move(g_legacyScopeLabel, margin, sectionY + 210, 90, 22);
+    move(GetDlgItem(hwnd, IDC_LEGACY_FILES), margin + 94, sectionY + 208, 76, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_FOLDERS), margin + 178, sectionY + 208, 92, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_BACKGROUND), margin + 278, sectionY + 208, 142, 28);
+    move(GetDlgItem(hwnd, IDC_LEGACY_DRIVES), margin + 428, sectionY + 208, 76, 28);
+
+    move(g_legacyAddHint, margin, sectionY + 252, width - margin * 2 - 190, 34);
+    move(GetDlgItem(hwnd, IDC_LEGACY_ADD), width - margin - 176, sectionY + 250, 176, 36);
     move(g_legacyStatus, margin, height - 28, width - margin * 2, 22);
 }
 
@@ -969,6 +981,8 @@ std::wstring LegacyEntryLabel(const MenuEntry& entry) {
     std::wstring label = entry.disabled ? L"[已隔离] " : L"";
     label += entry.hive + (entry.registryView == KEY_WOW64_32KEY ? L" [32位] " : L" [64位] ");
     label += entry.context + L" / " + entry.displayName;
+    if (!entry.fileExtensions.empty()) label += L" [" + entry.fileExtensions + L"]";
+    else if (!entry.appliesTo.empty()) label += L" [AppliesTo]";
     if (entry.managedByWinContext) label = L"[WinContext] " + label;
     return label;
 }
@@ -1006,7 +1020,9 @@ void UpdateLegacyList() {
             !ContainsInsensitive(entry.parentPath, query) &&
             !ContainsInsensitive(entry.context, query) &&
             !ContainsInsensitive(entry.registryType, query) &&
-            !ContainsInsensitive(entry.hive, query)) continue;
+            !ContainsInsensitive(entry.hive, query) &&
+            !ContainsInsensitive(entry.appliesTo, query) &&
+            !ContainsInsensitive(entry.fileExtensions, query)) continue;
         const std::wstring label = LegacyEntryLabel(entry);
         SendMessageW(g_legacyList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
         g_visibleMenuEntryIndices.push_back(i);
@@ -1034,6 +1050,9 @@ void ShowLegacySelectionDetails() {
             L"此页面会显示可识别的注册来源，不会对无法安全识别的项目执行删除。");
         EnableWindow(GetDlgItem(g_window, IDC_LEGACY_DISABLE), FALSE);
         EnableWindow(GetDlgItem(g_window, IDC_LEGACY_RESTORE), FALSE);
+        SetWindowTextW(g_legacyExtensionEdit, L"");
+        EnableWindow(g_legacyExtensionEdit, FALSE);
+        EnableWindow(GetDlgItem(g_window, IDC_LEGACY_EXT_APPLY), FALSE);
         return;
     }
     const auto& entry = g_systemEntries[static_cast<size_t>(index)];
@@ -1047,9 +1066,20 @@ void ShowLegacySelectionDetails() {
     detail += L"状态： " + std::wstring(entry.disabled ? L"已由 WinContext 隔离，可恢复" : L"当前注册有效") + L"\r\n";
     detail += L"管理能力： " + std::wstring(entry.canDisable ? L"支持备份后隔离 / 恢复" : L"只读（不执行修改）") + L"\r\n";
     detail += L"WinContext 创建： " + std::wstring(entry.managedByWinContext ? L"是" : L"否") + L"\r\n";
+    if (entry.appliesTo.empty()) {
+        detail += L"文件后缀限制：不限\r\n";
+    } else if (entry.extensionFilterSimple) {
+        detail += L"文件后缀限制： " + entry.fileExtensions + L"\r\n";
+    } else {
+        detail += L"高级 AppliesTo 条件： " + entry.appliesTo + L"\r\n";
+    }
     detail += L"图标： " + (entry.icon.empty() ? L"（未指定）" : entry.icon) + L"\r\n";
     detail += L"命令 / COM 标识：\r\n" + (entry.command.empty() ? L"（未发现 command 或处理器值）" : entry.command);
     SetWindowTextW(g_legacyDetails, detail.c_str());
+    SetWindowTextW(g_legacyExtensionEdit,
+        (entry.extensionFilterSimple ? entry.fileExtensions : entry.appliesTo).c_str());
+    EnableWindow(g_legacyExtensionEdit, !entry.disabled && entry.canEditExtensionFilter);
+    EnableWindow(GetDlgItem(g_window, IDC_LEGACY_EXT_APPLY), !entry.disabled && entry.canEditExtensionFilter);
     EnableWindow(GetDlgItem(g_window, IDC_LEGACY_DISABLE), !entry.disabled && entry.canDisable);
     EnableWindow(GetDlgItem(g_window, IDC_LEGACY_RESTORE), entry.disabled);
 }
@@ -1099,6 +1129,34 @@ void RestoreSelectedMenuEntry() {
     RefreshMenuInventory();
 }
 
+void ApplyLegacyExtensionFilter() {
+    const int index = SelectedMenuEntry();
+    if (index < 0 || index >= static_cast<int>(g_systemEntries.size())) return;
+    const MenuEntry selected = g_systemEntries[static_cast<size_t>(index)];
+    if (!selected.canEditExtensionFilter || selected.disabled) {
+        MessageBoxW(g_window, L"该项目不支持直接修改 AppliesTo 条件。COM 处理器和只读菜单不能在这里编辑。", L"无法修改", MB_ICONINFORMATION);
+        return;
+    }
+    wchar_t value[4096]{};
+    GetWindowTextW(g_legacyExtensionEdit, value, _countof(value));
+    std::wstring error;
+    if (!UpdateLegacyMenuEntryExtensionFilter(selected, value, error)) {
+        MessageBoxW(g_window, error.c_str(), L"无法保存文件后缀限制", MB_ICONWARNING);
+        return;
+    }
+    RefreshMenuInventory();
+    for (size_t row = 0; row < g_visibleMenuEntryIndices.size(); ++row) {
+        const auto& candidate = g_systemEntries[g_visibleMenuEntryIndices[row]];
+        if (candidate.hive == selected.hive && candidate.parentPath == selected.parentPath &&
+            candidate.keyName == selected.keyName && candidate.registryView == selected.registryView) {
+            SendMessageW(g_legacyList, LB_SETCURSEL, static_cast<WPARAM>(row), 0);
+            ShowLegacySelectionDetails();
+            break;
+        }
+    }
+    SetWindowTextW(g_legacyStatus, L"文件后缀限制已保存；Explorer 已收到关联变更通知。");
+}
+
 void ReopenManagerElevated() {
     wchar_t path[32768]{};
     const DWORD n = GetModuleFileNameW(nullptr, path, _countof(path));
@@ -1139,14 +1197,16 @@ void BrowseLegacyExecutable() {
 }
 
 void AddLegacyMenuFromPage() {
-    wchar_t name[512]{}, executable[32768]{}, arguments[8192]{};
+    wchar_t name[512]{}, executable[32768]{}, arguments[8192]{}, fileExtensions[4096]{};
     GetWindowTextW(g_legacyName, name, _countof(name));
     GetWindowTextW(g_legacyExe, executable, _countof(executable));
     GetWindowTextW(g_legacyArgs, arguments, _countof(arguments));
+    GetWindowTextW(g_legacyExtensionAdd, fileExtensions, _countof(fileExtensions));
     LegacyMenuSpec spec;
     spec.name = name;
     spec.executable = executable;
     spec.arguments = arguments[0] ? arguments : L"{selected}";
+    spec.fileExtensions = fileExtensions;
     spec.itemScopes = 0;
     if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FILES), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeFiles;
     if (SendMessageW(GetDlgItem(g_window, IDC_LEGACY_FOLDERS), BM_GETCHECK, 0, 0) == BST_CHECKED) spec.itemScopes |= LegacyScopeFolders;
@@ -1160,6 +1220,7 @@ void AddLegacyMenuFromPage() {
     }
     SetWindowTextW(g_legacyName, L"");
     SetWindowTextW(g_legacyArgs, L"{selected}");
+    SetWindowTextW(g_legacyExtensionAdd, L"");
     RefreshMenuInventory();
     for (size_t row = 0; row < g_visibleMenuEntryIndices.size(); ++row) {
         const auto& candidate = g_systemEntries[g_visibleMenuEntryIndices[row]];
@@ -1325,7 +1386,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         for (const auto* filter : legacyFilters) SendMessageW(g_legacyFilter, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(filter));
         SendMessageW(g_legacyFilter, CB_SETCURSEL, 0, 0);
         g_legacyList = Control(WS_EX_CLIENTEDGE, L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 20, 116, 450, 250, IDC_LEGACY_LIST);
-        g_legacyDetails = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 490, 116, 640, 250, IDC_LEGACY_DETAILS);
+        g_legacyDetails = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | WS_HSCROLL | WS_TABSTOP, 490, 116, 640, 190, IDC_LEGACY_DETAILS);
+        g_legacyExtensionLabel = Control(0, L"STATIC", L"文件后缀 / AQS", SS_LEFT, 490, 314, 88, 22, 0);
+        g_legacyExtensionEdit = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 582, 310, 470, 28, IDC_LEGACY_EXT_EDIT);
+        Control(0, L"BUTTON", L"保存限制", BS_PUSHBUTTON | WS_TABSTOP, 1056, 310, 76, 28, IDC_LEGACY_EXT_APPLY);
         Control(0, L"BUTTON", L"刷新扫描", BS_PUSHBUTTON | WS_TABSTOP, 20, 376, 100, 30, IDC_LEGACY_REFRESH);
         Control(0, L"BUTTON", L"隔离所选项（可恢复）", BS_PUSHBUTTON | WS_TABSTOP, 132, 376, 178, 30, IDC_LEGACY_DISABLE);
         Control(0, L"BUTTON", L"恢复所选项", BS_PUSHBUTTON | WS_TABSTOP, 322, 376, 110, 30, IDC_LEGACY_RESTORE);
@@ -1344,11 +1408,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SS_LEFT | SS_NOPREFIX, 136, 530, 930, 20, 0);
         g_legacyArgs = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 20, 552, 1050, 30, IDC_LEGACY_ARGS);
 
-        g_legacyScopeLabel = Control(0, L"STATIC", L"菜单出现位置", SS_LEFT, 20, 590, 90, 22, 0);
-        Control(0, L"BUTTON", L"文件右键", BS_AUTOCHECKBOX | WS_TABSTOP, 114, 588, 94, 28, IDC_LEGACY_FILES);
-        Control(0, L"BUTTON", L"文件夹右键", BS_AUTOCHECKBOX | WS_TABSTOP, 216, 588, 112, 28, IDC_LEGACY_FOLDERS);
-        Control(0, L"BUTTON", L"文件夹空白处", BS_AUTOCHECKBOX | WS_TABSTOP, 336, 588, 142, 28, IDC_LEGACY_BACKGROUND);
-        Control(0, L"BUTTON", L"磁盘右键", BS_AUTOCHECKBOX | WS_TABSTOP, 486, 588, 94, 28, IDC_LEGACY_DRIVES);
+        g_legacyExtensionAddLabel = Control(0, L"STATIC", L"文件后缀限制（留空表示不限）", SS_LEFT, 20, 590, 260, 20, 0);
+        g_legacyExtensionAdd = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 20, 612, 390, 28, IDC_LEGACY_EXT_ADD);
+        g_legacyExtensionAddHint = Control(0, L"STATIC", L"示例：.zip;.7z；也可填写 System.FileExtension:= 等 AQS 条件。仅对“文件右键”范围生效。", SS_LEFT | SS_NOPREFIX, 424, 616, 650, 22, 0);
+        g_legacyScopeLabel = Control(0, L"STATIC", L"菜单出现位置", SS_LEFT, 20, 654, 90, 22, 0);
+        Control(0, L"BUTTON", L"文件右键", BS_AUTOCHECKBOX | WS_TABSTOP, 114, 652, 94, 28, IDC_LEGACY_FILES);
+        Control(0, L"BUTTON", L"文件夹右键", BS_AUTOCHECKBOX | WS_TABSTOP, 216, 652, 112, 28, IDC_LEGACY_FOLDERS);
+        Control(0, L"BUTTON", L"文件夹空白处", BS_AUTOCHECKBOX | WS_TABSTOP, 336, 652, 142, 28, IDC_LEGACY_BACKGROUND);
+        Control(0, L"BUTTON", L"磁盘右键", BS_AUTOCHECKBOX | WS_TABSTOP, 486, 652, 94, 28, IDC_LEGACY_DRIVES);
 
         g_legacyAddHint = Control(0, L"STATIC",
             L"新项目只写入当前用户注册表；创建后可在上方列表中搜索、隔离或恢复。",
@@ -1404,6 +1471,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case IDC_LEGACY_LIST: if (HIWORD(wp) == LBN_SELCHANGE) ShowLegacySelectionDetails(); return 0;
         case IDC_LEGACY_REFRESH: RefreshMenuInventory(); return 0;
         case IDC_LEGACY_DISABLE: DisableSelectedMenuEntry(); return 0;
+        case IDC_LEGACY_EXT_APPLY: ApplyLegacyExtensionFilter(); return 0;
         case IDC_LEGACY_RESTORE: RestoreSelectedMenuEntry(); return 0;
         case IDC_LEGACY_ELEVATE: ReopenManagerElevated(); return 0;
         case IDC_LEGACY_BROWSE: BrowseLegacyExecutable(); return 0;
