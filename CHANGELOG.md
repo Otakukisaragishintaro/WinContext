@@ -25,6 +25,34 @@
 - Pass Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly.
 
 
+## 1.1.8.0 — Windows x64
+
+- Add nested group containers with parent selection, descendant exclusion, and cycle rejection.
+- Flatten nested leaf actions into the top-level Explorer flyout with their full group path.
+- Extend batch group assignment to group containers and validate saved hierarchy depth.
+
+## 1.1.7.0 — Windows x64
+
+- Keep LockHunter as a direct first-level Explorer command.
+- Add up to 16 user-created group containers without requiring executable paths on the containers.
+- Preserve independent 7-Zip and 7-Zip ZS group actions.
+
+## 1.1.6.0 — Windows x64
+
+- Add Ctrl / Shift multi-selection, select all, and clear selection in the profile manager.
+- Add batch group assignment, enable/disable, and deletion.
+- Preserve children when deleting a group by moving surviving children to the standalone menu.
+
+## 1.1.5.0 — Windows x64
+
+- Fix profile reload so child action executable paths remain full paths instead of being reduced to basenames.
+- Add regression coverage for the 7-Zip file-manager executable path.
+
+## 1.1.2.0 — Windows x64
+
+- Add LockHunter portable-folder selection and automatic executable discovery.
+- Populate the detected LockHunter profile name, selected-path argument, and file/folder/drive scope.
+
 ## 1.1.1.0 — Windows x64
 
 - Replace the unsupported nested Explorer submenu design with independent one-level 7-Zip and 7-Zip ZS command flyouts.
@@ -36,7 +64,7 @@
 - Pass Windows x64 CI compilation, native regression tests, manifest validation, MSIX signing, and package assembly.
 - Manually verify installation/update and the 7-Zip / 7-Zip ZS extraction flow on Windows 11 26H2. Other actions and third-party shell configurations may need additional testing.
 
-## Unreleased — cascading 7-Zip actions
+## Historical implementation notes — cascading 7-Zip actions
 
 - Replace the 7-Zip and 7-Zip ZS single-launch Quick Add entries with nested action menus.
 - Add the standard Add to Archive dialog, quick 7z/ZIP creation, Extract Files dialog, extract-here, extract-to-folder, archive testing, and opening an archive in the file manager.
@@ -44,7 +72,7 @@
 - Migrate the exact legacy Quick Add launcher profiles without deleting user-created profiles.
 - Add regression coverage for common archive extension recognition. Windows Explorer runtime verification is still pending.
 
-## Unreleased — WinContext generalization
+## Historical implementation notes — WinContext generalization
 
 - Rename the product concept from a LockHunter-only Explorer menu helper to WinContext, a general Windows 11 context-menu extension manager.
 - Define the target use case: add configurable menu entries for classic desktop programs that lack a modern Windows 11 first-layer context-menu integration, including 7-Zip, 7-Zip ZS, and LockHunter.
