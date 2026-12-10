@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.9.0 — Windows x64
+
+- Add a native **关于 WinContext** window to the manager, showing the product version, MIT license, and canonical GitHub repository URL.
+- Add an **打开 GitHub 仓库** button in the About window.
+- Document the current nested-group model, eight-level validation limit, Explorer-compatible flattened menu display, and cycle prevention.
+- Add source-level comments describing the responsibilities and safety invariants of the manager, profile store, Explorer COM provider, registry inventory, and package host.
+- Refresh English and Chinese project documentation, architecture notes, build instructions, contribution guidance, and release notes.
+- Include English README, Chinese README, changelog, and MIT license in the Windows x64 release ZIP.
+- Preserve the manually tested nested-group behavior from 1.1.8.0.
+- Windows x64 CI and native regression tests must pass before publication.
+
+
 ## 1.1.8.0 — Windows x64
 
 - Allow group containers to select a parent group and support nested group hierarchies.
