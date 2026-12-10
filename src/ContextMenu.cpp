@@ -10,6 +10,10 @@
 #include <new>
 #include "Config.h"
 
+// Windows 11 Explorer COM entry points. IExplorerCommand subcommands cannot
+// themselves own subcommands, so nested profile groups are flattened to leaf
+// commands with readable group-path prefixes inside one top-level flyout.
+
 static std::atomic<long> g_objects{0};
 static const CLSID CLSID_WinContextCommand =
 { 0x6b05a1d2, 0x9d4c, 0x4c1e, { 0xa1, 0x62, 0x7b, 0x5e, 0x39, 0x81, 0x20, 0x43 } };
@@ -136,6 +140,8 @@ static bool SelectionMatchesProfile(IShellItemArray* selection, const ToolProfil
     return true;
 }
 
+// Collect enabled leaf actions recursively. Explorer receives a single-level
+// list; the copied profile's display name carries its complete logical group path.
 static void AppendGroupLeafCommands(const std::vector<ToolProfile>& profiles,
     const std::wstring& groupId, const std::wstring& prefix,
     std::vector<ToolProfile>& visible, unsigned depth = 0) {
