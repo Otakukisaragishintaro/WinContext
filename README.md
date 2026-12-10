@@ -110,11 +110,11 @@ The historical v0.1.4 release is a LockHunter-only prototype and is not the curr
 
 The feature branch adds a dedicated page inside the main manager. It scans known classic registration families under `HKCU\Software\Classes` and `HKLM\Software\Classes` in both 32-bit and 64-bit registry views:
 
-- Common file, directory, directory-background, drive, folder, and desktop `shell` verbs.
+- Common file, directory, directory-background, drive, folder, desktop, network, network-share, network-server, printer, optical-media, and library `shell` verbs.
 - Extension-specific `.ext\shell` and `.ext\shellex\ContextMenuHandlers` registrations, plus the resolved file-type ProgID's corresponding registrations.
-- `SystemFileAssociations`, `Applications\<name>\shell`, and common context-specific COM handler roots.
+- `SystemFileAssociations`, `Applications\<name>\shell`, resolved file-type ProgIDs, `Network\Type`, CLSID-based Shell objects, and common context-specific COM handler roots.
 
-The page supports search/filter, source/type/command inspection, reversible quarantine and restore, and a form for adding new classic Shell verbs to the current user's file, folder, folder-background, or drive context. New entries carry a WinContext ownership marker and can be found again in the inventory. The argument editor accepts `{selected}` and `{selected_list}`; it does not execute through cmd.exe or PowerShell.
+The page supports search/filter, source/type/command inspection, reversible quarantine and restore, and a form for adding new classic Shell verbs to the current user's file, folder, folder-background, or drive context. New entries carry a WinContext ownership marker and can be found again in the inventory. The argument editor accepts `{selected}` and `{selected_list}`; it declares the corresponding legacy Shell selection model, maps folder-background `{selected}` to `%V`, and does not execute through cmd.exe or PowerShell.
 
 Quarantine copies the complete context-specific registry subtree to `HKCU\Software\WinContext\RegistryBackups`, then removes only that menu registration key. It does not unregister the shared COM class or delete the target application. HKLM changes require launching the manager elevated; HKCU changes normally do not.
 
