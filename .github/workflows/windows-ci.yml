@@ -118,3 +118,26 @@ jobs:
           path: WinContext-Windows-x64.zip
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish WinContext 1.1.1 GitHub Release
+        if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release:')
+        uses: ncipollo/release-action@v1
+        with:
+          tag: v1.1.1
+          name: WinContext 1.1.1.0 - Windows x64
+          artifacts: WinContext-Windows-x64.zip
+          artifactErrorsFailBuild: true
+          generateReleaseNotes: false
+          prerelease: false
+          makeLatest: true
+          body: |
+            WinContext 1.1.1.0 is the first published general-purpose WinContext release with independently registered 7-Zip and 7-Zip ZS one-level Explorer flyouts.
+
+            - Fixes the unsupported nested IExplorerCommand submenu layout.
+            - Adds archive creation, extraction, testing, and file-manager actions for 7-Zip and 7-Zip ZS.
+            - Increments the MSIX package version to 1.1.1.0 so it upgrades an existing 1.1.0.0 installation.
+            - Includes the native WinContext manager, MSIX package, test certificate, and install/uninstall scripts.
+
+            **Validation:** Windows x64 CI, native regression tests, manifest validation, MSIX signing, and packaging passed. Installation and the 7-Zip / 7-Zip ZS extraction flow were manually verified on Windows 11 26H2.
+
+            **Installation:** Extract the complete ZIP to a permanent folder and keep all files together. Run WinContextManager.exe and use Install / Update Extension. This MSIX is signed with the project's self-signed test certificate.
