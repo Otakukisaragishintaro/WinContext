@@ -345,6 +345,25 @@ void ScanExtensionKeys(HKEY hive, const wchar_t* hiveName, DWORD view,
         const std::wstring handlers = base + L"\\shellex\\ContextMenuHandlers";
         ScanKey(hive, hiveName, shell.c_str(), L"文件扩展名", view, entries, summary);
         ScanKey(hive, hiveName, handlers.c_str(), L"扩展名 COM 处理器", view, entries, summary);
+
+        // Most file associations place verbs on the resolved ProgID rather
+        // than directly on the ".ext" key. Follow only a single safe ProgID
+        // segment; never accept registry path separators or traversal text.
+        HKEY extensionKey{};
+        if (RegOpenKeyExW(hive, base.c_str(), 0, KEY_READ | ViewFlag(view), &extensionKey) == ERROR_SUCCESS) {
+            const std::wstring progId = ReadStringValue(extensionKey, nullptr);
+            RegCloseKey(extensionKey);
+            if (!progId.empty() && progId.find_first_of(L"\\/") == std::wstring::npos &&
+                progId.find(L"..") == std::wstring::npos) {
+                const std::wstring progBase = L"Software\\Classes\\" + progId;
+                const std::wstring progShell = progBase + L"\\shell";
+                const std::wstring progHandlers = progBase + L"\\shellex\\ContextMenuHandlers";
+                const std::wstring progContext = L"ProgID：" + progId;
+                ScanKey(hive, hiveName, progShell.c_str(), progContext.c_str(), view, entries, summary);
+                const std::wstring handlerContext = L"ProgID COM 处理器：" + progId;
+                ScanKey(hive, hiveName, progHandlers.c_str(), handlerContext.c_str(), view, entries, summary);
+            }
+        }
     }
     if (entries.size() >= kMaxEntries && summary) summary->truncated = true;
     RegCloseKey(classes);
