@@ -12,6 +12,8 @@ enum ProfileItemType : DWORD {
 
 struct ToolProfile {
     std::wstring id;
+    std::wstring parentId; // Non-empty profiles are children of a cascading menu.
+    std::wstring action;   // empty=ordinary executable, group=container, 7z-*=built-in archive operation.
     std::wstring name;
     std::wstring executable;
     std::wstring icon;
