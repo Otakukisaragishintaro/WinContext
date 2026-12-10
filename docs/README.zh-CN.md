@@ -118,12 +118,12 @@ https://github.com/Otakukisaragishintaro/WinContext
 开发中的第二个 GUI 页面与“新版菜单配置”分开，专门处理 Windows 传统右键菜单（通常位于“显示更多选项”中）：
 
 - 扫描 HKCU / HKLM 的 `Software\\Classes`，覆盖 32 位和 64 位注册表视图。
-- 识别常见的文件、文件夹、文件夹空白处、磁盘、桌面 Shell 动词，以及扩展名、文件类型 ProgID、SystemFileAssociations、Applications 和经典 `ContextMenuHandlers` 注册。
+- 识别文件、文件夹、文件夹空白处、磁盘、桌面、网络对象、网络共享、网络服务器、打印机、光盘、库文件夹等 Shell 上下文；同时扫描扩展名与解析后的文件类型 ProgID、SystemFileAssociations、Applications、Network\\Type、CLSID 命名空间对象和经典 `ContextMenuHandlers` 注册。
 - 支持搜索、类型筛选、查看菜单命令、注册表位置、图标和来源。
 - 对支持的注册项先备份完整子树，再隔离对应上下文注册项；可从备份恢复，避免覆盖后来重新创建的同名项。
-- 提供新增传统菜单项表单，可设置名称、EXE、参数及文件/文件夹/文件夹空白处/磁盘适用范围。新建项目写入当前用户 HKCU，并带有 WinContext 所有权标记。
+- 提供新增传统菜单项表单，可设置名称、EXE、参数及文件/文件夹/文件夹空白处/磁盘适用范围。新建项目写入当前用户 HKCU，并带有 WinContext 所有权标记；单项和多选模式分别写入 Shell 要求的 `MultiSelectModel`。文件夹空白处的 `{selected}` 会映射为当前目录 `%V`，不允许把空白处当作文件多选列表。
 
-此页面只管理可识别的经典注册表菜单模型。Windows 11 新版第一层菜单、打包应用扩展、私有 COM 提供程序和系统内置 UI 不保证能通过统一接口列出；无法安全识别的条目只读，不强制删除。该功能仍需 Windows 实机测试后才能纳入正式版。
+成功修改注册表后会通知 Explorer 刷新。此页面只管理可识别的经典注册表菜单模型。Windows 11 新版第一层菜单、打包应用扩展、私有 COM 提供程序和系统内置 UI 不保证能通过统一接口列出；无法安全识别的条目只读，不强制删除。该功能仍需 Windows 实机测试后才能纳入正式版。
 
 ## 开发路线
 
