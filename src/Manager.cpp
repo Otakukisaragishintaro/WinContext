@@ -1138,7 +1138,7 @@ void AddLegacyMenuFromPage() {
     }
     MessageBoxW(g_window,
         L"传统右键菜单项已添加。Windows 11 通常会将这类旧式 Shell 菜单显示在“显示更多选项”中。\r\n\r\n"
-        L"如果添加了多个适用范围，同一个菜单名称会分别注册到对应的文件、文件夹或磁盘上下文。",
+        L"如果添加了多个适用范围，同一个菜单名称会分别注册到对应的文件、文件夹、文件夹空白处或磁盘上下文。",
         L"添加成功", MB_ICONINFORMATION);
 }
 
@@ -1297,7 +1297,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         Control(0, L"STATIC", L"目标 EXE", SS_LEFT, 410, 532, 64, 24, 0);
         g_legacyExe = Control(WS_EX_CLIENTEDGE, L"EDIT", L"", ES_AUTOHSCROLL | WS_TABSTOP, 480, 528, 490, 28, IDC_LEGACY_EXE);
         Control(0, L"BUTTON", L"浏览…", BS_PUSHBUTTON | WS_TABSTOP, 980, 528, 90, 28, IDC_LEGACY_BROWSE);
-        Control(0, L"STATIC", L"参数", SS_LEFT, 20, 572, 66, 24, 0);
+        Control(0, L"STATIC", L"参数（{selected} 单项；{selected_list} 多选；空白处传当前目录）", SS_LEFT, 20, 572, 390, 24, 0);
         g_legacyArgs = Control(WS_EX_CLIENTEDGE, L"EDIT", L"{selected}", ES_AUTOHSCROLL | WS_TABSTOP, 90, 568, 980, 28, IDC_LEGACY_ARGS);
         Control(0, L"STATIC", L"适用范围：", SS_LEFT, 20, 610, 82, 24, 0);
         Control(0, L"BUTTON", L"文件", BS_AUTOCHECKBOX | WS_TABSTOP, 108, 610, 72, 24, IDC_LEGACY_FILES);
