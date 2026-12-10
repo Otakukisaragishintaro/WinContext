@@ -17,8 +17,30 @@ static const CLSID CLSID_WinContextSevenZip =
 { 0x3d8e4f71, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x01 } };
 static const CLSID CLSID_WinContextSevenZipZs =
 { 0x3d8e4f72, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x02 } };
+static const CLSID CLSID_WinContextLockHunter =
+{ 0x3d8e4f73, 0x2b6a, 0x4a90, { 0x9c, 0x31, 0x5f, 0x7a, 0x11, 0x20, 0x01, 0x03 } };
 
-enum class CommandScope { General, SevenZip, SevenZipZs };
+enum class CommandScope { General, SevenZip, SevenZipZs, LockHunterDirect };
+
+static bool IsLockHunterProfile(const ToolProfile& profile) {
+    if (profile.action == L"group" || profile.executable.empty()) return false;
+    const size_t slash = profile.executable.find_last_of(L"\\/");
+    const std::wstring filename = slash == std::wstring::npos
+        ? profile.executable : profile.executable.substr(slash + 1);
+    return _wcsicmp(filename.c_str(), L"LockHunter.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunter64.exe") == 0 ||
+        _wcsicmp(filename.c_str(), L"LockHunterPortable.exe") == 0;
+}
+
+static bool LoadLockHunterProfile(ToolProfile& result) {
+    std::vector<ToolProfile> profiles;
+    if (!LoadProfiles(profiles)) return false;
+    const auto found = std::find_if(profiles.begin(), profiles.end(),
+        [](const ToolProfile& p) { return p.enabled && IsLockHunterProfile(p); });
+    if (found == profiles.end()) return false;
+    result = *found;
+    return true;
+}
 
 static bool IsScopeGroup(const ToolProfile& profile, CommandScope scope) {
     if (profile.action != L"group") return false;
@@ -147,6 +169,11 @@ public:
     HRESULT STDMETHODCALLTYPE GetTitle(IShellItemArray*, LPWSTR* title) override {
         if (!title) return E_POINTER;
         if (!root) return SHStrDupW(profile.name.c_str(), title);
+        if (scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            return LoadLockHunterProfile(lockHunter)
+                ? SHStrDupW(lockHunter.name.c_str(), title) : E_FAIL;
+        }
         const wchar_t* rootTitle = scope == CommandScope::SevenZip ? L"7-Zip"
             : scope == CommandScope::SevenZipZs ? L"7-Zip ZS" : L"WinContext";
         return SHStrDupW(rootTitle, title);
@@ -154,8 +181,13 @@ public:
     HRESULT STDMETHODCALLTYPE GetIcon(IShellItemArray*, LPWSTR* icon) override {
         if (!icon) return E_POINTER;
         *icon = nullptr;
-        if (root || profile.icon.empty()) return E_NOTIMPL;
-        return SHStrDupW(profile.icon.c_str(), icon);
+        if (!root) return profile.icon.empty() ? E_NOTIMPL : SHStrDupW(profile.icon.c_str(), icon);
+        if (scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            if (LoadLockHunterProfile(lockHunter) && !lockHunter.icon.empty())
+                return SHStrDupW(lockHunter.icon.c_str(), icon);
+        }
+        return E_NOTIMPL;
     }
     HRESULT STDMETHODCALLTYPE GetToolTip(IShellItemArray*, LPWSTR* tooltip) override {
         if (tooltip) *tooltip = nullptr;
@@ -173,12 +205,21 @@ public:
         DWORD count = 0;
         if (FAILED(selection->GetCount(&count)) || count == 0) return S_OK;
 
+        if (root && scope == CommandScope::LockHunterDirect) {
+            ToolProfile lockHunter;
+            if (LoadLockHunterProfile(lockHunter) &&
+                SelectionMatchesProfile(selection, lockHunter))
+                *state = ECS_ENABLED;
+            return S_OK;
+        }
+
         if (root) {
             std::vector<ToolProfile> profiles;
             if (!LoadProfiles(profiles)) return S_OK;
             if (scope == CommandScope::General) {
                 for (const auto& p : profiles) {
-                    if (!p.enabled || !p.parentId.empty() || p.action == L"group" || p.executable.empty()) continue;
+                    if (!p.enabled || !p.parentId.empty() || p.action == L"group" ||
+                        p.executable.empty() || IsLockHunterProfile(p)) continue;
                     if (SelectionMatchesProfile(selection, p)) {
                         *state = ECS_ENABLED;
                         break;
@@ -220,7 +261,14 @@ public:
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE Invoke(IShellItemArray* selection, IBindCtx*) override {
-        if (root || profile.action == L"group" || !selection) return E_INVALIDARG;
+        if (!selection || (!root && profile.action == L"group")) return E_INVALIDARG;
+        ToolProfile directProfile;
+        const ToolProfile* target = &profile;
+        if (root) {
+            if (scope != CommandScope::LockHunterDirect || !LoadLockHunterProfile(directProfile))
+                return E_INVALIDARG;
+            target = &directProfile;
+        }
         DWORD count = 0;
         HRESULT hr = selection->GetCount(&count);
         if (FAILED(hr) || count == 0) return E_INVALIDARG;
@@ -242,19 +290,19 @@ public:
         }
         if (paths.empty()) return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
         DWORD error = ERROR_SUCCESS;
-        if (!LaunchProfile(profile, paths, &error))
+        if (!LaunchProfile(*target, paths, &error))
             return HRESULT_FROM_WIN32(error ? error : ERROR_GEN_FAILURE);
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE GetFlags(EXPCMDFLAGS* flags) override {
         if (!flags) return E_POINTER;
-        *flags = (root) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
+        *flags = (root && scope != CommandScope::LockHunterDirect) ? ECF_HASSUBCOMMANDS : ECF_DEFAULT;
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE EnumSubCommands(IEnumExplorerCommand** commands) override {
         if (!commands) return E_POINTER;
         *commands = nullptr;
-        if (!root) return E_NOTIMPL;
+        if (!root || scope == CommandScope::LockHunterDirect) return E_NOTIMPL;
         std::vector<ToolProfile> profiles;
         if (!LoadProfiles(profiles)) return E_FAIL;
         std::vector<ToolProfile> visible;
@@ -263,7 +311,7 @@ public:
             // are exposed through their own registered command CLSIDs below.
             for (const auto& p : profiles) {
                 if (p.enabled && p.parentId.empty() && p.action != L"group" &&
-                    !p.name.empty() && !p.executable.empty())
+                    !IsLockHunterProfile(p) && !p.name.empty() && !p.executable.empty())
                     visible.push_back(p);
             }
         } else {
@@ -340,6 +388,7 @@ extern "C" HRESULT __stdcall LH_DllGetClassObject(REFCLSID clsid, REFIID riid, v
     if (IsEqualCLSID(clsid, CLSID_WinContextCommand)) scope = CommandScope::General;
     else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZip)) scope = CommandScope::SevenZip;
     else if (IsEqualCLSID(clsid, CLSID_WinContextSevenZipZs)) scope = CommandScope::SevenZipZs;
+    else if (IsEqualCLSID(clsid, CLSID_WinContextLockHunter)) scope = CommandScope::LockHunterDirect;
     else return CLASS_E_CLASSNOTAVAILABLE;
     auto* factory = new (std::nothrow) WinContextClassFactory(scope);
     if (!factory) return E_OUTOFMEMORY;
